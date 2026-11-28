@@ -6,6 +6,7 @@ import (
 
 	"grupo5-prograconcurrente/datos"
 	"grupo5-prograconcurrente/distribucion"
+	"grupo5-prograconcurrente/modelocontrolado"
 )
 
 // EjecutarTCP conecta un worker con el coordinador
@@ -73,6 +74,11 @@ func EjecutarTCP(
 
 	ultimaEpoca := 0
 
+	// Copia del orden original de los datos; se toma en el primer
+	// JOB_START para poder reiniciar el barajado en cada trabajo del modo
+	// servicio. El modo por lotes nunca envía JOB_START y no la usa.
+	var ordenOriginal []modelocontrolado.Ejemplo
+
 	// Bucle de procesamiento.
 	for {
 		mensaje, err := distribucion.RecibirMensajeTCP(
@@ -87,6 +93,27 @@ func EjecutarTCP(
 
 		case distribucion.TipoDetener:
 			return nil
+
+		case distribucion.TipoLatido:
+			// Mantiene viva la conexión mientras no hay trabajos.
+			continue
+
+		case distribucion.TipoInicioTrabajo:
+			// Cada trabajo nuevo reproduce el barajado de PC3 desde cero.
+			if ordenOriginal == nil {
+				if ultimaEpoca != 0 {
+					return fmt.Errorf("JOB_START recibido después de entrenar sin reinicio")
+				}
+				ordenOriginal = append(
+					[]modelocontrolado.Ejemplo(nil),
+					procesador.Datos...,
+				)
+			} else {
+				copy(procesador.Datos, ordenOriginal)
+			}
+
+			rng = rand.New(rand.NewSource(datos.SemillaEntrenamiento))
+			ultimaEpoca = 0
 
 		case distribucion.TipoError:
 			return fmt.Errorf(

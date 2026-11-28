@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync"
 	"time"
 
 	"grupo5-prograconcurrente/datos"
@@ -19,6 +20,52 @@ import (
 type conexionWorker struct {
 	ID   string
 	Conn net.Conn
+
+	// escritura serializa los envíos cuando varias goroutines comparten la
+	// conexión (modo servicio: entrenamiento y latidos). Es nil en el modo
+	// por lotes.
+	escritura *sync.Mutex
+}
+
+// enviar transmite un mensaje respetando el candado de escritura.
+func (w conexionWorker) enviar(mensaje distribucion.Mensaje) error {
+	if w.escritura != nil {
+		w.escritura.Lock()
+		defer w.escritura.Unlock()
+	}
+
+	return distribucion.EnviarMensajeTCP(
+		w.Conn,
+		mensaje,
+		distribucion.TimeoutMensaje,
+	)
+}
+
+// errorWorker identifica al worker que provocó un fallo y los workers que
+// quedaron con una respuesta pendiente de leer.
+type errorWorker struct {
+	Indice     int
+	Pendientes []int
+	Err        error
+}
+
+func (e *errorWorker) Error() string { return e.Err.Error() }
+func (e *errorWorker) Unwrap() error { return e.Err }
+
+func indices(desde, hasta int) []int {
+	resultado := make([]int, 0, hasta-desde)
+	for i := desde; i < hasta; i++ {
+		resultado = append(resultado, i)
+	}
+	return resultado
+}
+
+// avanceLote informa el progreso después de cada mini-lote.
+type avanceLote struct {
+	Epoca      int
+	Lote       int
+	TotalLotes int
+	TiemposMs  []int64
 }
 
 type rango struct {
@@ -77,6 +124,32 @@ func rechazarRegistro(
 	log.Printf("Registro rechazado: %s", motivo)
 }
 
+// motivoRechazo aplica las validaciones de registro comunes a los dos
+// modos. Devuelve una cadena vacía si el registro es aceptable.
+func motivoRechazo(
+	mensaje distribucion.Mensaje,
+	duplicado bool,
+	registrosEsperados int,
+) string {
+	if mensaje.Tipo != distribucion.TipoRegistro {
+		return "mensaje de registro esperado"
+	}
+
+	if duplicado {
+		return "identificador duplicado"
+	}
+
+	if mensaje.RegistrosDisponibles != registrosEsperados {
+		return fmt.Sprintf(
+			"dataset incompatible: esperado %d, recibido %d",
+			registrosEsperados,
+			mensaje.RegistrosDisponibles,
+		)
+	}
+
+	return ""
+}
+
 // Acepta y registra la cantidad solicitada de workers.
 func registrarWorkers(
 	listener net.Listener,
@@ -113,34 +186,12 @@ func registrarWorkers(
 			continue
 		}
 
-		if mensaje.Tipo != distribucion.TipoRegistro {
-			rechazarRegistro(
-				conn,
-				mensaje.WorkerID,
-				"mensaje de registro esperado",
-			)
-			continue
-		}
-
-		if registrados[mensaje.WorkerID] {
-			rechazarRegistro(
-				conn,
-				mensaje.WorkerID,
-				"identificador duplicado",
-			)
-			continue
-		}
-
-		if mensaje.RegistrosDisponibles != registrosEsperados {
-			rechazarRegistro(
-				conn,
-				mensaje.WorkerID,
-				fmt.Sprintf(
-					"dataset incompatible: esperado %d, recibido %d",
-					registrosEsperados,
-					mensaje.RegistrosDisponibles,
-				),
-			)
+		if motivo := motivoRechazo(
+			mensaje,
+			registrados[mensaje.WorkerID],
+			registrosEsperados,
+		); motivo != "" {
+			rechazarRegistro(conn, mensaje.WorkerID, motivo)
 			continue
 		}
 
@@ -184,13 +235,16 @@ func registrarWorkers(
 	return workers, nil
 }
 
-// Distribuye los mini-lotes y actualiza el modelo global.
+// Distribuye los mini-lotes y actualiza el modelo global. Si progreso no
+// es nil, se llama después de cada mini-lote. Los fallos atribuibles a un
+// worker se devuelven como *errorWorker.
 func ejecutarEntrenamiento(
 	workers []conexionWorker,
 	modelo *modelocontrolado.Modelo,
 	optimizador *modelocontrolado.OptimizadorAdamW,
 	epocas int,
 	tamanoLote int,
+	progreso func(avanceLote),
 ) (time.Duration, error) {
 
 	inicioTotal := time.Now()
@@ -225,6 +279,8 @@ func ejecutarEntrenamiento(
 			)
 
 			rangos := make([]rango, len(workers))
+			enviados := make([]time.Time, len(workers))
+			tiempos := make([]int64, len(workers))
 
 			// 1. Dividir y enviar el trabajo.
 			for i, w := range workers {
@@ -237,14 +293,20 @@ func ejecutarEntrenamiento(
 				)
 
 				if err != nil {
-					return 0, err
+					return 0, &errorWorker{
+						Indice: i, Pendientes: indices(0, i), Err: err,
+					}
 				}
 
 				if hasta <= desde {
-					return 0, fmt.Errorf(
-						"worker %s recibió un segmento vacío",
-						w.ID,
-					)
+					return 0, &errorWorker{
+						Indice:     i,
+						Pendientes: indices(0, i),
+						Err: fmt.Errorf(
+							"worker %s recibió un segmento vacío",
+							w.ID,
+						),
+					}
 				}
 
 				rangos[i] = rango{
@@ -266,16 +328,28 @@ func ejecutarEntrenamiento(
 					UsaDescripcion: modelo.UsaDescripcion,
 				}
 
-				if err := distribucion.EnviarMensajeTCP(
-					w.Conn,
-					mensaje,
-					distribucion.TimeoutMensaje,
-				); err != nil {
-					return 0, fmt.Errorf(
-						"error enviando trabajo a %s: %w",
-						w.ID,
-						err,
-					)
+				enviados[i] = time.Now()
+
+				if err := w.enviar(mensaje); err != nil {
+					return 0, &errorWorker{
+						Indice:     i,
+						Pendientes: indices(0, i),
+						Err: fmt.Errorf(
+							"error enviando trabajo a %s: %w",
+							w.ID,
+							err,
+						),
+					}
+				}
+			}
+
+			// Un fallo al leer al worker i deja pendientes las
+			// respuestas de los workers siguientes.
+			fallo := func(i int, err error) error {
+				return &errorWorker{
+					Indice:     i,
+					Pendientes: indices(i+1, len(workers)),
+					Err:        err,
 				}
 			}
 
@@ -295,26 +369,28 @@ func ejecutarEntrenamiento(
 				)
 
 				if err != nil {
-					return 0, fmt.Errorf(
+					return 0, fallo(i, fmt.Errorf(
 						"error recibiendo gradiente de %s: %w",
 						w.ID,
 						err,
-					)
+					))
 				}
 
+				tiempos[i] = time.Since(enviados[i]).Milliseconds()
+
 				if respuesta.Tipo == distribucion.TipoError {
-					return 0, fmt.Errorf(
+					return 0, fallo(i, fmt.Errorf(
 						"worker %s: %s",
 						w.ID,
 						respuesta.Error,
-					)
+					))
 				}
 
 				if respuesta.Tipo != distribucion.TipoGradiente {
-					return 0, fmt.Errorf(
+					return 0, fallo(i, fmt.Errorf(
 						"respuesta inesperada de %s",
 						w.ID,
-					)
+					))
 				}
 
 				if respuesta.WorkerID != w.ID ||
@@ -322,21 +398,21 @@ func ejecutarEntrenamiento(
 					respuesta.Epoch != epoca ||
 					respuesta.Batch != lote {
 
-					return 0, fmt.Errorf(
+					return 0, fallo(i, fmt.Errorf(
 						"respuesta de trabajo incompatible de %s",
 						w.ID,
-					)
+					))
 				}
 
 				esperadas := rangos[i].Fin - rangos[i].Inicio
 
 				if respuesta.Muestras != esperadas {
-					return 0, fmt.Errorf(
+					return 0, fallo(i, fmt.Errorf(
 						"%s: se esperaban %d muestras, llegaron %d",
 						w.ID,
 						esperadas,
 						respuesta.Muestras,
-					)
+					))
 				}
 
 				global.Muestras += respuesta.Muestras
@@ -382,6 +458,15 @@ func ejecutarEntrenamiento(
 					global.Positivos,
 					optimizador.Iteracion,
 				)
+			}
+
+			if progreso != nil {
+				progreso(avanceLote{
+					Epoca:      epoca,
+					Lote:       lote + 1,
+					TotalLotes: totalLotes,
+					TiemposMs:  tiempos,
+				})
 			}
 
 			inicio = fin
@@ -514,7 +599,28 @@ func ejecutar() error {
 		"Archivo de salida del entrenamiento PC4",
 	)
 
+	modoServicio := flag.Bool(
+		"servicio",
+		false,
+		"Modo servicio: registra workers de forma continua y recibe trabajos por HTTP",
+	)
+
+	direccionHTTP := flag.String(
+		"http",
+		":9100",
+		"Dirección HTTP de control (solo en modo servicio)",
+	)
+
 	flag.Parse()
+
+	if *modoServicio {
+		return ejecutarServicio(
+			*direccion,
+			*direccionHTTP,
+			*rutaModelo,
+			*rutaSalida,
+		)
+	}
 
 	if *cantidadWorkers < 1 {
 		return fmt.Errorf("debe existir al menos un worker")
@@ -608,6 +714,7 @@ func ejecutar() error {
 		optimizador,
 		*epocas,
 		*tamanoLote,
+		nil,
 	)
 
 	if err != nil {

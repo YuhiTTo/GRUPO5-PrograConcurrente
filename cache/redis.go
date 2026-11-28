@@ -95,3 +95,11 @@ func ClavePrediccion(campos ...string) string {
 func ClaveID(id string) string {
 	return "pred:id:" + id
 }
+
+// Ping indica si Redis responde. Un cliente nil devuelve false.
+func (c *Cliente) Ping(ctx context.Context) bool {
+	if c == nil || c.rdb == nil {
+		return false
+	}
+	return c.rdb.Ping(ctx).Err() == nil
+}

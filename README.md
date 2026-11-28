@@ -204,6 +204,56 @@ Medición del 22/11/2026 (Docker Compose en una sola máquina, 1000 solicitudes,
 Datos en `docs/evidencias/latencia_api_pc4.csv`. Es latencia local por
 loopback; no incluye red externa.
 
+## TB2: API concentradora segura, tiempo real y coordinador en modo servicio
+
+La API (`cmd/api`) concentra la autenticación, las predicciones, los resultados
+y el control del clúster. Todo usa la biblioteca estándar de Go (sin
+dependencias nuevas).
+
+- **JWT HS256** (`seguridad/`): `POST /api/v1/auth/login` emite un token con
+  rol `analista` o `admin`. Usuarios y secreto salen del entorno
+  (`JWT_SECRET` de 32 bytes o más, `ADMIN_USUARIO`/`ADMIN_CLAVE`,
+  `ANALISTA_USUARIO`/`ANALISTA_CLAVE`). Sin un secreto válido la API no inicia.
+- **Políticas:** CORS con lista blanca (`CORS_ORIGENES`, vacío = mismo origen),
+  cabeceras `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`,
+  CSP restrictiva (Swagger en `/docs` conserva la suya), límite de 5 intentos
+  de inicio de sesión por minuto e IP y límites de tamaño del cuerpo.
+- **WebSocket** (`tiemporeal/`): `GET /api/v1/ws?token=<jwt>` implementa
+  RFC 6455 a mano. Un Hub en una goroutine reparte los eventos por canales;
+  cada cliente tiene un búfer propio y los clientes lentos se desconectan.
+  Eventos `{tipo, hora, datos}`: `metricas` (admin, cada 2 s), `prediccion`,
+  `entrenamiento` y `log` (admin).
+- **Métricas** (`monitoreo/`): latencia p50/p95/p99, solicitudes, aciertos y
+  fallos de caché, CPU del proceso (`/proc/self/stat`), memoria, goroutines y
+  los últimos logs.
+- **Coordinador en modo servicio:** `./coordinador -servicio -http :9100`
+  registra workers de forma continua, los mantiene conectados con latidos
+  (`HEARTBEAT`) y entrena un trabajo a la vez con `POST /trabajos
+  {"epocas":1,"lote":8192}` (409 si está ocupado). Antes de cada trabajo envía
+  `JOB_START`, con lo que cada worker reinicia el barajado de PC3. `GET /estado`
+  devuelve workers, progreso, historial y logs. Sin `-servicio` el coordinador
+  se comporta como en PC4.
+
+| Método y ruta | Acceso | Descripción |
+|---|---|---|
+| `POST /api/v1/auth/login` | público | Inicia sesión (429 tras 5 intentos por minuto) |
+| `GET /api/v1/auth/yo` | token | Usuario, rol y expiración |
+| `GET /health` | público | Estado de la API, MongoDB, Redis y coordinador |
+| `POST /api/v1/predicciones` | token | Predicción (misma entrada y salida que PC4) |
+| `GET /api/v1/predicciones?limite=N` | token | Últimas predicciones (N ≤ 100) |
+| `GET /api/v1/predicciones/{id}` | token | Consulta por identificador |
+| `GET /api/v1/estadisticas` | token | Agregados de MongoDB |
+| `GET /api/v1/modelo` | token | Métricas del modelo PC3 |
+| `GET /api/v1/entrenamiento/benchmark` | token | Aceleración con goroutines (PC3) y clúster TCP (PC4) |
+| `POST /api/v1/entrenamiento` | admin | Lanza un entrenamiento distribuido (202, 409, 503) |
+| `GET /api/v1/cluster` | admin | Workers, trabajo, métricas de la API y logs |
+| `GET /api/v1/ws?token=` | token | Eventos en tiempo real |
+
+La especificación completa está en `/docs` (Swagger) y `/openapi.json`.
+Variables nuevas: `JWT_SECRET`, `JWT_DURACION_MINUTOS`, usuarios,
+`CORS_ORIGENES`, `CONFIAR_PROXY`, `COORDINADOR_URL` y `MONGO_URI` (ver
+`.env.example`). Evidencias en `docs/evidencias/backend_tb2.md`.
+
 ## Informe PC4
 
 El informe está en `docs/informe/1ACC0065_PC4_202620_Informe_GRUPO5.docx` (y PDF),
@@ -223,7 +273,8 @@ reporte de participación y la captura del tablero Kanban.
 ## Pruebas
 
 ```sh
-go test -race ./ml ./datos ./distribucion ./modelocontrolado ./worker ./cache ./experimentos
+go test -race ./ml ./datos ./distribucion ./modelocontrolado ./worker ./cache ./experimentos \
+  ./seguridad ./tiemporeal ./monitoreo ./cmd/api ./cmd/coordinador
 go test ./ml -run '^$' -bench EntrenarParalelo -benchtime 3x   # benchmark con 1M de filas
 ```
 

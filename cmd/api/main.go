@@ -3,19 +3,23 @@ package main
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
 	"time"
 
 	"grupo5-prograconcurrente/cache"
 	"grupo5-prograconcurrente/modelocontrolado"
+	"grupo5-prograconcurrente/monitoreo"
 	"grupo5-prograconcurrente/persistencia"
-
-	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
+	"grupo5-prograconcurrente/seguridad"
 )
 
 //go:embed openapi.json
@@ -26,7 +30,7 @@ const paginaSwagger = `<!DOCTYPE html>
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Swagger UI - API PC4</title>
+    <title>Swagger UI - API TB2</title>
     <link rel="stylesheet"
           href="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui.css">
     <style>
@@ -53,80 +57,109 @@ const paginaSwagger = `<!DOCTYPE html>
 </body>
 </html>`
 
-// Datos enviados por el cliente.
-type SolicitudPrediccion struct {
-	OCID             string `json:"ocid"`
-	Metodo           string `json:"metodo"`
-	Categoria        string `json:"categoria"`
-	FechaPublicacion string `json:"fecha_publicacion"`
-	BuyerID          string `json:"buyer_id"`
-	MetodoDetalle    string `json:"metodo_detalle"`
-	Titulo           string `json:"titulo"`
-	Descripcion      string `json:"descripcion"`
+// Configuracion son los parámetros leídos del entorno.
+type Configuracion struct {
+	Direccion      string
+	RutaModelo     string
+	SecretoJWT     string
+	DuracionToken  time.Duration
+	OrigenesCORS   string
+	ConfiarProxy   bool
+	CoordinadorURL string
 }
 
-// Respuesta de la predicción.
-type RespuestaPrediccion struct {
-	ID             string  `json:"id,omitempty"`
-	OCID           string  `json:"ocid"`
-	Probabilidad   float64 `json:"probabilidad"`
-	ClasePredicha  uint8   `json:"clase_predicha"`
-	Umbral         float64 `json:"umbral"`
-	Interpretacion string  `json:"interpretacion"`
-	Modelo         string  `json:"modelo"`
-}
-
-// Tiempo de vida de las entradas de Redis.
-const ttlCache = 10 * time.Minute
-
-// prediccionCacheada es la parte del resultado que depende solo de las
-// características del modelo, por lo que se puede reutilizar.
-type prediccionCacheada struct {
-	Probabilidad  float64 `json:"probabilidad"`
-	ClasePredicha uint8   `json:"clase_predicha"`
-	Umbral        float64 `json:"umbral"`
-}
-
-func responderJSON(w http.ResponseWriter, estado int, datos any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(estado)
-
-	if err := json.NewEncoder(w).Encode(datos); err != nil {
-		log.Printf("Error enviando JSON: %v", err)
+// CargarConfiguracion lee las variables de entorno de la API.
+func CargarConfiguracion(obtener func(string) string) (Configuracion, error) {
+	config := Configuracion{
+		Direccion:      valorPorDefecto(obtener("API_ADDR"), ":8080"),
+		RutaModelo:     valorPorDefecto(obtener("MODELO_RUTA"), "modelos/modelo_controlado_pc3.json"),
+		SecretoJWT:     obtener("JWT_SECRET"),
+		DuracionToken:  8 * time.Hour,
+		OrigenesCORS:   obtener("CORS_ORIGENES"),
+		CoordinadorURL: strings.TrimSpace(obtener("COORDINADOR_URL")),
 	}
+
+	if len(config.SecretoJWT) < seguridad.LongitudMinimaSecreto {
+		return config, fmt.Errorf(
+			"JWT_SECRET debe tener al menos %d bytes (genere uno con: openssl rand -hex 32)",
+			seguridad.LongitudMinimaSecreto,
+		)
+	}
+
+	if valor := strings.TrimSpace(obtener("JWT_DURACION_MINUTOS")); valor != "" {
+		minutos, err := strconv.Atoi(valor)
+		if err != nil || minutos < 1 || minutos > 7*24*60 {
+			return config, fmt.Errorf("JWT_DURACION_MINUTOS debe estar entre 1 y 10080")
+		}
+		config.DuracionToken = time.Duration(minutos) * time.Minute
+	}
+
+	switch strings.ToLower(strings.TrimSpace(obtener("CONFIAR_PROXY"))) {
+	case "1", "true", "si", "sí":
+		config.ConfiarProxy = true
+	}
+
+	return config, nil
+}
+
+func valorPorDefecto(valor, defecto string) string {
+	if strings.TrimSpace(valor) == "" {
+		return defecto
+	}
+	return strings.TrimSpace(valor)
 }
 
 func main() {
-	// Cargar el modelo una sola vez al iniciar.
-	modelo, err := modelocontrolado.CargarModelo(
-		"modelos/modelo_controlado_pc3.json",
-	)
+	if err := ejecutar(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func ejecutar() error {
+	// Los logs se copian a un búfer circular para el panel de administración.
+	registroLogs := monitoreo.NuevoRegistroLogs("api", 200)
+	log.SetOutput(io.MultiWriter(os.Stderr, registroLogs))
+
+	config, err := CargarConfiguracion(os.Getenv)
 	if err != nil {
-		log.Fatalf("Error cargando modelo: %v", err)
+		return err
+	}
+
+	firmador, err := seguridad.NuevoFirmador(config.SecretoJWT, config.DuracionToken)
+	if err != nil {
+		return err
+	}
+
+	credenciales, err := seguridad.CargarCredenciales(os.Getenv)
+	if err != nil {
+		return fmt.Errorf("credenciales: %w", err)
+	}
+
+	// Cargar el modelo una sola vez al iniciar.
+	modelo, err := modelocontrolado.CargarModelo(config.RutaModelo)
+	if err != nil {
+		return fmt.Errorf("error cargando modelo: %w", err)
+	}
+
+	infoModelo, err := CargarInfoModelo(config.RutaModelo)
+	if err != nil {
+		return err
 	}
 
 	// Conectar con MongoDB al iniciar la API.
-	ctxConexion, cancelarConexion := context.WithTimeout(
-		context.Background(),
-		10*time.Second,
-	)
-
+	ctxConexion, cancelarConexion := context.WithTimeout(context.Background(), 10*time.Second)
 	almacen, err := persistencia.Conectar(ctxConexion)
 	cancelarConexion()
 
 	if err != nil {
-		log.Fatalf("No se pudo conectar con MongoDB: %v", err)
+		return fmt.Errorf("no se pudo conectar con MongoDB: %w", err)
 	}
+	defer almacen.Cerrar(context.Background())
 
 	log.Println("Conexión con MongoDB establecida correctamente")
 
-	defer almacen.Cerrar(context.Background())
-
 	// Redis es opcional: si no responde, la API sigue funcionando sin caché.
-	ctxRedis, cancelarRedis := context.WithTimeout(
-		context.Background(),
-		3*time.Second,
-	)
+	ctxRedis, cancelarRedis := context.WithTimeout(context.Background(), 3*time.Second)
 	redisCache, err := cache.Conectar(ctxRedis)
 	cancelarRedis()
 
@@ -138,231 +171,60 @@ func main() {
 		defer redisCache.Cerrar()
 	}
 
-	mux := http.NewServeMux()
+	if config.CoordinadorURL == "" {
+		log.Println("COORDINADOR_URL vacío: el panel del clúster quedará no disponible")
+	}
 
-	// Entregar la especificación OpenAPI.
-	mux.HandleFunc("GET /openapi.json", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		_, _ = w.Write(especificacionOpenAPI)
+	ctx, cancelar := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancelar()
+
+	servidorAPI := NuevoServidor(ctx, Dependencias{
+		Almacen:      almacen,
+		Cache:        redisCache,
+		Modelo:       modelo,
+		InfoModelo:   infoModelo,
+		Coordinador:  NuevoClienteCoordinador(config.CoordinadorURL),
+		Firmador:     firmador,
+		Credenciales: credenciales,
+		CORS:         seguridad.NuevaPoliticaCORS(config.OrigenesCORS),
+		ConfiarProxy: config.ConfiarProxy,
+		Logs:         registroLogs,
 	})
 
-	// Mostrar documentación interactiva Swagger UI.
-	mux.HandleFunc("GET /docs", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(paginaSwagger))
+	// Cada línea de log nueva se envía a los administradores conectados.
+	registroLogs.AlEscribir(func(e monitoreo.EntradaLog) {
+		servidorAPI.Hub().Difundir("log", e, seguridad.RolAdmin)
 	})
 
-	// Comprobar estado de la API.
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		responderJSON(w, http.StatusOK, map[string]string{
-			"estado":   "ok",
-			"servicio": "api-pc4",
-		})
-	})
-
-	// Realizar predicciones.
-	mux.HandleFunc("POST /api/v1/predicciones", func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, 1024*1024)
-		defer r.Body.Close()
-
-		var entrada SolicitudPrediccion
-
-		decoder := json.NewDecoder(r.Body)
-		decoder.DisallowUnknownFields()
-
-		if err := decoder.Decode(&entrada); err != nil {
-			responderJSON(w, http.StatusBadRequest, map[string]string{
-				"error": "JSON de entrada inválido: " + err.Error(),
-			})
-			return
-		}
-
-		var extra any
-		if err := decoder.Decode(&extra); err != io.EOF {
-			responderJSON(w, http.StatusBadRequest, map[string]string{
-				"error": "Se permite un único objeto JSON",
-			})
-			return
-		}
-
-		registro := modelocontrolado.Registro{
-			OCID:             entrada.OCID,
-			Metodo:           entrada.Metodo,
-			Categoria:        entrada.Categoria,
-			FechaPublicacion: entrada.FechaPublicacion,
-			BuyerID:          entrada.BuyerID,
-			MetodoDetalle:    entrada.MetodoDetalle,
-			Titulo:           entrada.Titulo,
-			Descripcion:      entrada.Descripcion,
-		}
-
-		// Las predicciones precalculadas se reutilizan desde Redis.
-		claveCache := cache.ClavePrediccion(
-			entrada.Metodo,
-			entrada.Categoria,
-			entrada.FechaPublicacion,
-			entrada.BuyerID,
-			entrada.MetodoDetalle,
-			entrada.Titulo,
-			entrada.Descripcion,
-		)
-
-		var prediccion prediccionCacheada
-		acierto := false
-
-		if bruto, ok := redisCache.Obtener(r.Context(), claveCache); ok {
-			if json.Unmarshal(bruto, &prediccion) == nil {
-				acierto = true
-			}
-		}
-
-		if !acierto {
-			calculada, err := modelo.Predecir(registro)
-			if err != nil {
-				responderJSON(w, http.StatusBadRequest, map[string]string{
-					"error": err.Error(),
-				})
-				return
-			}
-
-			prediccion = prediccionCacheada{
-				Probabilidad:  calculada.Probabilidad,
-				ClasePredicha: calculada.ClasePredicha,
-				Umbral:        calculada.Umbral,
-			}
-
-			if bruto, err := json.Marshal(prediccion); err == nil {
-				redisCache.Guardar(r.Context(), claveCache, bruto, ttlCache)
-			}
-		}
-
-		if acierto {
-			w.Header().Set("X-Cache", "HIT")
-		} else {
-			w.Header().Set("X-Cache", "MISS")
-		}
-
-		interpretacion := "Menor riesgo estimado"
-		if prediccion.ClasePredicha == 1 {
-			interpretacion = "Mayor riesgo estimado de desierto o cancelación"
-		}
-
-		// Preparar los datos que guardaremos en MongoDB.
-		documento := persistencia.DocumentoPrediccion{
-			OCID:             entrada.OCID,
-			Metodo:           entrada.Metodo,
-			Categoria:        entrada.Categoria,
-			FechaPublicacion: entrada.FechaPublicacion,
-			BuyerID:          entrada.BuyerID,
-			MetodoDetalle:    entrada.MetodoDetalle,
-			Titulo:           entrada.Titulo,
-			Descripcion:      entrada.Descripcion,
-			Probabilidad:     prediccion.Probabilidad,
-			ClasePredicha:    prediccion.ClasePredicha,
-			Umbral:           prediccion.Umbral,
-			Interpretacion:   interpretacion,
-			Modelo:           "Referencia PC3",
-			FechaConsulta:    time.Now().UTC(),
-		}
-
-		// Guardar la predicción en MongoDB.
-		ctxGuardado, cancelarGuardado := context.WithTimeout(
-			r.Context(),
-			5*time.Second,
-		)
-
-		id, err := almacen.Guardar(ctxGuardado, documento)
-		cancelarGuardado()
-
-		if err != nil {
-			log.Printf("Error guardando predicción: %v", err)
-
-			responderJSON(
-				w,
-				http.StatusServiceUnavailable,
-				map[string]string{
-					"error": "No fue posible guardar la predicción",
-				},
-			)
-			return
-		}
-
-		// Responder después del guardado exitoso.
-		responderJSON(w, http.StatusOK, RespuestaPrediccion{
-			ID:             id,
-			OCID:           entrada.OCID,
-			Probabilidad:   prediccion.Probabilidad,
-			ClasePredicha:  prediccion.ClasePredicha,
-			Umbral:         prediccion.Umbral,
-			Interpretacion: interpretacion,
-			Modelo:         "Referencia PC3",
-		})
-
-	}) // Cierra el endpoint POST
-
-	// GET: consultar una predicción guardada en MongoDB por su ID.
-	mux.HandleFunc("GET /api/v1/predicciones/{id}", func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("id")
-
-		// Comprobar que el identificador tiene formato válido.
-		if _, err := bson.ObjectIDFromHex(id); err != nil {
-			responderJSON(w, http.StatusBadRequest, map[string]string{
-				"error": "El identificador no es válido",
-			})
-			return
-		}
-
-		if bruto, ok := redisCache.Obtener(r.Context(), cache.ClaveID(id)); ok {
-			var cacheado persistencia.DocumentoPrediccion
-			if json.Unmarshal(bruto, &cacheado) == nil {
-				w.Header().Set("X-Cache", "HIT")
-				responderJSON(w, http.StatusOK, map[string]any{
-					"id":         id,
-					"prediccion": cacheado,
-				})
-				return
-			}
-		}
-
-		ctx, cancelar := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancelar()
-
-		documento, err := almacen.BuscarPorID(ctx, id)
-
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			responderJSON(w, http.StatusNotFound, map[string]string{
-				"error": "Predicción no encontrada",
-			})
-			return
-		}
-
-		if err != nil {
-			log.Printf("Error consultando MongoDB: %v", err)
-			responderJSON(w, http.StatusServiceUnavailable, map[string]string{
-				"error": "No fue posible consultar la predicción",
-			})
-			return
-		}
-
-		if bruto, err := json.Marshal(documento); err == nil {
-			redisCache.Guardar(r.Context(), cache.ClaveID(id), bruto, ttlCache)
-		}
-
-		w.Header().Set("X-Cache", "MISS")
-		responderJSON(w, http.StatusOK, map[string]any{
-			"id":         id,
-			"prediccion": documento,
-		})
-	})
+	servidorAPI.Iniciar()
 
 	servidor := &http.Server{
-		Addr:              ":8080",
-		Handler:           mux,
+		Addr:              config.Direccion,
+		Handler:           servidorAPI.Rutas(),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 * 1024,
 	}
 
 	log.Println("Modelo de referencia PC3 cargado correctamente")
-	log.Println("API REST disponible en http://localhost:8080")
+	log.Printf("API REST disponible en %s", config.Direccion)
 
-	log.Fatal(servidor.ListenAndServe())
+	errServidor := make(chan error, 1)
+	go func() { errServidor <- servidor.ListenAndServe() }()
+
+	select {
+	case err := <-errServidor:
+		if !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+	case <-ctx.Done():
+		log.Println("Deteniendo la API")
+		ctxApagado, cancelarApagado := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelarApagado()
+		_ = servidor.Shutdown(ctxApagado)
+	}
+
+	return nil
 }
