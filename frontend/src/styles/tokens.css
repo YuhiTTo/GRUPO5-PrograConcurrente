@@ -1,0 +1,15 @@
+:root {
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #1e293b;
+  background: #f1f5f9;
+  font-synthesis: none;
+  --navy: #0f172a;
+  --blue: #2563eb;
+  --surface: #fff;
+  --muted: #64748b;
+  --text: #1e293b;
+  --border: #e2e8f0;
+  --low: #16a34a;
+  --high: #dc2626;
+  --warn: #d97706;
+}
