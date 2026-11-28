@@ -17,8 +17,8 @@ const decimal = new Intl.NumberFormat('es-PE', { maximumFractionDigits: 3 })
 const ms = (value: number) => (value >= 1000 ? `${decimal.format(value / 1000)} s` : `${Math.round(value)} ms`)
 
 function jobTone(job: TrainingJob) {
-  if (job.error) return { tone: 'danger' as const, label: 'Error' }
-  if (job.progreso >= 1) return { tone: 'ok' as const, label: 'Completado' }
+  if (job.error || job.estado === 'error') return { tone: 'danger' as const, label: 'Error' }
+  if (job.estado === 'completado' || job.progreso >= 100) return { tone: 'ok' as const, label: 'Completado' }
   return { tone: 'info' as const, label: 'Entrenando' }
 }
 
@@ -30,9 +30,9 @@ function JobProgress({ job }: { job: TrainingJob }) {
         <div><strong>Trabajo {job.id}</strong><small className="muted">{job.epocas} épocas · lote {integer.format(job.lote)}</small></div>
         <StatusPill tone={status.tone} label={status.label} spin={status.tone === 'info'} />
       </div>
-      <ProgressBar value={job.progreso} label="Progreso del entrenamiento" />
+      <ProgressBar value={job.progreso / 100} label="Progreso del entrenamiento" />
       <dl className="job-meta">
-        <div><dt>Progreso</dt><dd>{percent.format(job.progreso)}</dd></div>
+        <div><dt>Progreso</dt><dd>{percent.format(job.progreso / 100)}</dd></div>
         <div><dt>Época</dt><dd>{job.epoca}/{job.epocas}</dd></div>
         <div><dt>Mini-lote</dt><dd>{integer.format(job.lote_actual)}/{integer.format(job.total_lotes)}</dd></div>
         <div><dt>Duración</dt><dd>{ms(job.duracion_ms)}</dd></div>
@@ -119,12 +119,13 @@ export function TrainingPage() {
             </EmptyState>
           )}
         </Panel>
-        <Panel title="Curva de validación" subtitle="AUC-ROC y pérdida logarítmica por época (validación 2024)">
+        <Panel title="Curva de validación" subtitle={m ? `AUC-ROC y pérdida por época en validación 2024. PC3 eligió la época ${m.historial.reduce((best, h) => (h.auc_roc_validacion > best.auc_roc_validacion ? h : best), m.historial[0]).epoca}.` : undefined}>
           {!m ? <Skeleton lines={4} /> : (
             <LineChart
               title="AUC y pérdida de validación por época"
               labels={m.historial.map((h) => `É${h.epoca}`)}
-              yMax={1}
+              yMin={0.4}
+              yMax={0.7}
               format={(v) => decimal.format(v)}
               series={[
                 { label: 'AUC-ROC', color: 'var(--chart-1)', values: m.historial.map((h) => h.auc_roc_validacion) },

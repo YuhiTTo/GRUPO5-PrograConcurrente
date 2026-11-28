@@ -2,22 +2,21 @@ services:
   coordinador:
     build: .
     image: grupo5-pc4:latest
+    # Service mode: keeps workers registered and accepts training jobs from the API.
     command:
       - "./coordinador"
+      - "-servicio"
       - "-addr"
       - "0.0.0.0:9000"
-      - "-workers"
-      - "4"
-      - "-epocas"
-      - "1"
-      - "-lote"
-      - "8192"
+      - "-http"
+      - "0.0.0.0:9100"
       - "-salida"
-      - "/app/data/modelo_pc4_docker_4workers.json"
+      - "/app/data/modelo_pc4_docker.json"
     volumes:
       - ./data:/app/data
     ports:
       - "127.0.0.1:9000:9000"
+    restart: unless-stopped
 
   worker-1:
     image: grupo5-pc4:latest
@@ -33,6 +32,7 @@ services:
       - ./data:/app/data:ro
     depends_on:
       - coordinador
+    restart: unless-stopped
 
   worker-2:
     image: grupo5-pc4:latest
@@ -48,6 +48,7 @@ services:
       - ./data:/app/data:ro
     depends_on:
       - coordinador
+    restart: unless-stopped
 
   worker-3:
     image: grupo5-pc4:latest
@@ -63,6 +64,7 @@ services:
       - ./data:/app/data:ro
     depends_on:
       - coordinador
+    restart: unless-stopped
 
   worker-4:
     image: grupo5-pc4:latest
@@ -78,6 +80,7 @@ services:
       - ./data:/app/data:ro
     depends_on:
       - coordinador
+    restart: unless-stopped
 
   api:
     image: grupo5-pc4:latest
@@ -90,11 +93,31 @@ services:
       MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?copie .env.example a .env}
       REDIS_ADDR: redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?copie .env.example a .env}
+      COORDINADOR_URL: http://coordinador:9100
+      JWT_SECRET: ${JWT_SECRET:?copie .env.example a .env}
+      ADMIN_USUARIO: ${ADMIN_USUARIO:?copie .env.example a .env}
+      ADMIN_CLAVE: ${ADMIN_CLAVE:?copie .env.example a .env}
+      ANALISTA_USUARIO: ${ANALISTA_USUARIO:?copie .env.example a .env}
+      ANALISTA_CLAVE: ${ANALISTA_CLAVE:?copie .env.example a .env}
+      CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:5173}
+      # nginx (frontend) sets X-Real-IP; the login limiter uses it per client.
+      CONFIAR_PROXY: "true"
     depends_on:
+      coordinador:
+        condition: service_started
       mongo:
         condition: service_healthy
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: grupo5-tb2-frontend:latest
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      - api
     restart: unless-stopped
 
   mongo:

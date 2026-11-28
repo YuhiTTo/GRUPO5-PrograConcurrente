@@ -116,11 +116,13 @@ export interface TrainingJob {
   epoca: number
   lote_actual: number
   total_lotes: number
+  /** Percentage from 0 to 100. */
   progreso: number
   inicio: string
   duracion_ms: number
   error?: string
-  estado?: string
+  estado?: 'en_curso' | 'completado' | 'error'
+  workers?: number
 }
 
 export interface JobHistory {

@@ -19,13 +19,14 @@ function niceMax(value: number) {
 }
 
 /** Line chart with shared x labels, horizontal grid and legend. */
-export function LineChart({ labels, series, height = 220, format = (v: number) => number.format(v), title, yMax }: {
+export function LineChart({ labels, series, height = 220, format = (v: number) => number.format(v), title, yMax, yMin = 0 }: {
   labels: (string | number)[]
   series: Series[]
   height?: number
   format?: (value: number) => string
   title: string
   yMax?: number
+  yMin?: number
 }) {
   const width = 560
   const pad = { top: 16, right: 16, bottom: 30, left: 52 }
@@ -34,8 +35,9 @@ export function LineChart({ labels, series, height = 220, format = (v: number) =
   const innerW = width - pad.left - pad.right
   const innerH = height - pad.top - pad.bottom
   const x = (i: number) => pad.left + (labels.length <= 1 ? innerW / 2 : (i * innerW) / (labels.length - 1))
-  const y = (v: number) => pad.top + innerH - (Math.min(v, max) / max) * innerH
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * max)
+  const span = max - yMin || 1
+  const y = (v: number) => pad.top + innerH - ((Math.min(Math.max(v, yMin), max) - yMin) / span) * innerH
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => yMin + t * span)
 
   return (
     <figure className="chart">

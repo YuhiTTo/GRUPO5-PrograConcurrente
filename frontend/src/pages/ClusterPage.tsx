@@ -120,7 +120,7 @@ export function ClusterPage() {
           {c.trabajo && (
             <div className="node-job">
               <div className="job-head"><strong>Trabajo {c.trabajo.id}</strong><span className="muted">época {c.trabajo.epoca}/{c.trabajo.epocas} · lote {c.trabajo.lote_actual}/{c.trabajo.total_lotes}</span></div>
-              <ProgressBar value={c.trabajo.progreso} label="Progreso del trabajo" />
+              <ProgressBar value={c.trabajo.progreso / 100} label="Progreso del trabajo" />
             </div>
           )}
         </Panel>
