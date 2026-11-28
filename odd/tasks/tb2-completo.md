@@ -34,12 +34,14 @@ All JSON. Errors: `{"error": "<mensaje>"}`.
 
 ## Tasks
 
-- T1 [S1-S4] Backend Go: security, WebSocket hub, metrics, coordinator service mode. Route: delegated (parallel unit, disjoint surface `cmd/`, Go packages). Status: in progress.
-- T2 [S5-S9] Frontend redesign + integration + compose/nginx. Route: inline (parent), parallel to T1. Status: in progress.
-- T3 [all] Seam check: full stack in Docker, end-to-end evidence, docs/README/evidence update. Route: inline. Status: pending.
+- T1 [S1-S4] Backend Go: security, WebSocket hub, metrics, coordinator service mode. Route: delegated (parallel unit, disjoint surface `cmd/`, Go packages). Status: done, commit 75a997d. Contract deviations: `progreso` is 0-100; extra fields `trabajo.estado`, `trabajo.workers`, `api.clientes_ws`.
+- T2 [S5-S9] Frontend redesign + integration + compose/nginx. Route: inline (parent), parallel to T1. Status: done, commit 61115aa.
+- T3 [all] Seam check: full stack in Docker, end-to-end evidence, docs/README/evidence update. Route: inline. Status: done, commit f309af3 (e2e in Docker through nginx; fixed WS 403 from `$host`, JWT in access log, progress scale). Native review: consent pending (risk high, item 2).
 
 ## Log
 
 - L1 (2026-11-28, user): "revisa qeu este todo actulizado, y servida las ramam nuevas, un coma;ero me dijo que avanzo, para la entrega del la sigueinte parte del trbaajoa, hay qeu revisarlo, y avanr todo lo demas que falta, para tneerelo todo completo"
 - L2 (2026-11-28, user): "Encargeue tu , acabalo compleot mejora la ux y ui, manejar tecncia de codio de colore,s y dise;o, busca refeevias para inpiarte, asi mismo, como puede crear un dise;o co lo mcp de pen disponibles y de mas"
 - L3: `data/entrenamiento_controlado.csv` regenerated locally (173 MB) with `go run preparacion/preparar_dataset_controlado.go` so the TCP cluster can run.
+- L4: `.env.example` update is blocked by local permission rules; proposed content at the backend writer scratch `env.example.propuesto` must be copied by the user.
+- L5 (2026-11-28, user): asked to use Penpot MCP (registered in local scope; needs session restart).
