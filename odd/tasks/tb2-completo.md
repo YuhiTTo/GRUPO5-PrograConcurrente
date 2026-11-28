@@ -45,3 +45,4 @@ All JSON. Errors: `{"error": "<mensaje>"}`.
 - L3: `data/entrenamiento_controlado.csv` regenerated locally (173 MB) with `go run preparacion/preparar_dataset_controlado.go` so the TCP cluster can run.
 - L4: `.env.example` update is blocked by local permission rules; proposed content at the backend writer scratch `env.example.propuesto` must be copied by the user.
 - L5 (2026-11-28, user): asked to use Penpot MCP (registered in local scope; needs session restart).
+- L6: native review stopped with lens_context_budget_exceeded (8197 lines); independent verifier passed S1-S4, S9. Fixed F1 (X-Real-IP spoofing via published 8080), F2 (origin scheme), F3 (WS outlives token), P1 (coordinator 9000 published) in c71036d; re-probed live: spoofed IPs now 429 after 5, https origin 403, 9000 unpublished. F4 (no per-user WS cap) left as follow-up.
