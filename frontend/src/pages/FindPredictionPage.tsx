@@ -2,6 +2,7 @@ import { FileSearch, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
+import { PageHeading } from '../components/Cards'
 import { PredictionResult } from '../components/PredictionResult'
 import { errorMessage, findPrediction } from '../services/predictions'
 import { objectIdPattern, predictionFields } from '../types/prediction'
@@ -51,10 +52,7 @@ function SearchForm({ initialId, onResult }: { initialId: string; onResult: (res
 
   return (
     <>
-      <div className="page-heading">
-        <h1>Consultar predicciones</h1>
-        <p className="muted">Recupera una evaluación guardada mediante su identificador.</p>
-      </div>
+      <PageHeading eyebrow="MongoDB" title="Consultar predicciones" description="Recupera una evaluación guardada mediante su identificador. También puedes abrirla desde el panel de control." />
       <section className="card search-card" aria-labelledby="search-title">
         <div className="section-heading">
           <span className="metric-icon blue-icon"><FileSearch size={21} aria-hidden="true" /></span>

@@ -1,6 +1,6 @@
 # SIRCP · Frontend TB2
 
-El Sistema Inteligente de Riesgo en Compras Públicas permite evaluar procedimientos y consultar predicciones persistidas por la API Go de PC4. Es un prototipo académico de UPC, grupo 5. La probabilidad devuelta representa la estimación de que el procedimiento termine desierto o cancelado.
+El Sistema Inteligente de Riesgo en Compras Públicas permite evaluar procedimientos, consultar predicciones persistidas por la API Go, seguir el entrenamiento distribuido y administrar el clúster en tiempo real. Es un prototipo académico de UPC, grupo 5. La probabilidad devuelta representa la estimación de que el procedimiento termine desierto o cancelado.
 
 ## Requisitos
 
@@ -14,12 +14,11 @@ Desde la raíz del repositorio, crea el `.env` del backend si todavía no existe
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-docker compose build coordinador
-docker compose up -d mongo redis api
+docker compose up -d --build
 Invoke-RestMethod http://localhost:8080/health
 ```
 
-El servicio `coordinador` declara la construcción de la imagen que también ejecuta la API. El comando de construcción solo crea la imagen. El segundo comando arranca la API y sus dependencias.
+Ese comando levanta todo: el coordinador en modo servicio, los cuatro workers, la API, MongoDB, Redis y el frontend. La SPA queda servida por nginx en `http://localhost:8081`, con la API y el WebSocket en el mismo origen. Antes, los workers necesitan `data/entrenamiento_controlado.csv` (ver el README del proyecto).
 
 ```powershell
 Set-Location frontend
@@ -27,13 +26,13 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Abre `http://localhost:5173`. Usa el usuario `analista` y la contraseña `sircp-demo`. Son credenciales públicas de la demostración y se validan en la SPA.
+Abre `http://localhost:5173` para desarrollo o `http://localhost:8081` para la versión en Docker. Ingresa con los usuarios `ADMIN_USUARIO`/`ADMIN_CLAVE` o `ANALISTA_USUARIO`/`ANALISTA_CLAVE` definidos en el `.env` de la raíz. La API los valida y entrega un JWT.
 
 ## Configuración de API
 
 Los valores por defecto conectan el proxy de Vite con `http://127.0.0.1:8080`. Para cambiar el destino del proxy, copia `.env.example` a `.env.local` dentro de `frontend` y configura `API_PROXY_TARGET`. Reinicia Vite después de cambiarlo.
 
-Si el frontend se sirve desde otro origen y la API autoriza ese origen, configura `VITE_API_BASE_URL` con la URL base de la API y vuelve a compilar. Las variables `VITE_` son públicas. Para una instalación en el mismo origen, sirve `dist/`, reenvía `/health` y `/api/v1/` a Go y configura el retorno a `index.html` para las rutas de React Router. El proxy local de Vite solo opera en desarrollo y previsualización.
+Si el frontend se sirve desde otro origen y la API autoriza ese origen, configura `VITE_API_BASE_URL` con la URL base de la API y vuelve a compilar. Las variables `VITE_` son públicas. Para una instalación en el mismo origen, sirve `dist/`, reenvía `/health` y `/api/v1/` a Go y configura el retorno a `index.html` para las rutas de React Router. `nginx.conf` es la configuración de referencia e incluye la actualización a WebSocket de `/api/v1/ws`. El proxy local de Vite solo opera en desarrollo y previsualización, y también reenvía el WebSocket.
 
 ## Compilación y comprobaciones
 
@@ -46,15 +45,17 @@ npm.cmd run preview
 
 La compilación queda en `frontend/dist/`. Abre `http://localhost:4173` para previsualizarla.
 
-## Funcionalidades y alcance
+## Funcionalidades
 
-- Inicio y cierre de sesión de demostración. La validación de usuario en React delimita el acceso a las pantallas. El backend todavía expone las rutas sin autenticación.
-- Panel de control con estado HTTP y estadísticas de IDs únicos creados o consultados en la sesión de la pestaña. `/health` verifica que la API responda.
-- Evaluación por `POST /api/v1/predicciones`. Solo la fecha es obligatoria y se envía en formato `AAAA-MM-DD`, con años entre 2004 y 2026. Las sugerencias de método provienen de `modelocontrolado/caracteristicas.go` y las categorías de `ml/ml_test.go`. El modelo normaliza el método y codifica la categoría recibida como texto.
-- Consulta por `GET /api/v1/predicciones/{id}` con ID hexadecimal de MongoDB de 24 caracteres. Se muestran los campos guardados y el resultado de la evaluación.
-- Entrenamiento, administración de clúster, seguridad de la API y WebSockets quedan pendientes.
+- Inicio de sesión con JWT (`POST /api/v1/auth/login`). Los roles son analista y administrador. La sesión se cierra cuando el token expira o la API responde 401.
+- Panel de control con agregados reales de MongoDB (`GET /api/v1/estadisticas`), impacto social calculado con las métricas del modelo, riesgo por categoría y método, últimas evaluaciones (`GET /api/v1/predicciones`) y predicciones en vivo por WebSocket.
+- Nueva predicción (simulación) con ejemplos precargados y una escala de probabilidad que marca el umbral.
+- Consulta por ID de MongoDB.
+- Entrenamiento y resultados: AUC, matrices de confusión de 2024 y 2025, curva por época, aceleración con goroutines y tiempos del clúster TCP. El administrador configura épocas y tamaño de lote y lanza un entrenamiento distribuido, cuyo progreso se ve en tiempo real.
+- Administración del clúster (solo administrador): nodos, CPU, memoria, latencia p50/p95/p99, Redis, historial de trabajos y logs.
+- Tema claro y oscuro, navegación accesible con teclado y codificación de estado con color, icono y texto.
 
-Para una prueba manual, usa fecha `2025-05-20`, método `open`, categoría `goods` y un OCID de prueba. Envía el formulario, copia el ID y búscalo en **Consultar predicciones**. Revisa que la búsqueda conserve el resultado y que el panel cuente el mismo ID una sola vez.
+Para una prueba manual, entra como administrador, usa **Cargar ejemplo** en Nueva predicción y evalúa. El panel de control muestra la evaluación en vivo. Después, en Entrenamiento, lanza un trabajo de 1 época y sigue su avance en Administración del clúster.
 
 Las rutas, capas de React, estado local y contrato de integración se describen en la [arquitectura de SIRCP](../docs/arquitectura_frontend_tb2.md).
 

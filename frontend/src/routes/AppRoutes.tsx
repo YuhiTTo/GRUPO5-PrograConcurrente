@@ -1,43 +1,67 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
+import { RealtimeProvider } from '../context/realtime'
+import { SessionContext } from '../context/session'
 import { clearPredictionHistory, usePredictionHistory } from '../hooks/usePredictionHistory'
+import { AppLayout } from '../layouts/AppLayout'
+import { ClusterPage } from '../pages/ClusterPage'
 import { DashboardPage } from '../pages/DashboardPage'
 import { FindPredictionPage } from '../pages/FindPredictionPage'
-import { NewPredictionPage } from '../pages/NewPredictionPage'
-import { AppLayout } from '../layouts/AppLayout'
 import { LoginPage } from '../pages/LoginPage'
-import { PendingPage } from '../pages/PendingPage'
-import { readDemoUser, signOutDemo } from '../services/demoSession'
+import { NewPredictionPage } from '../pages/NewPredictionPage'
+import { TrainingPage } from '../pages/TrainingPage'
+import { onUnauthorized } from '../services/http'
+import { activeSession, signOut } from '../services/platform'
+import type { Session } from '../types/api'
 
-function WorkspaceRoutes({ user, onSignOut }: { user: string; onSignOut: () => void }) {
-  const { history, record } = usePredictionHistory()
+function Workspace({ session, onSignOut }: { session: Session; onSignOut: () => void }) {
+  const { record } = usePredictionHistory()
   return (
-    <Routes>
-      <Route element={<AppLayout user={user} onSignOut={onSignOut} />}>
-        <Route index element={<DashboardPage history={history} />} />
-        <Route path="predicciones/nueva" element={<NewPredictionPage onResult={record} />} />
-        <Route path="predicciones/consulta" element={<FindPredictionPage onResult={record} />} />
-        <Route path="entrenamiento" element={<PendingPage title="Entrenamiento y resultados" description="Aquí se mostrarán las métricas y resultados del entrenamiento del modelo." />} />
-        <Route path="cluster" element={<PendingPage title="Administración del clúster" description="Aquí se podrá consultar el estado del coordinador y de los trabajadores." />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Route>
-    </Routes>
+    <SessionContext.Provider value={session}>
+      <RealtimeProvider token={session.token}>
+        <Routes>
+          <Route element={<AppLayout onSignOut={onSignOut} />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="predicciones/nueva" element={<NewPredictionPage onResult={record} />} />
+            <Route path="predicciones/consulta" element={<FindPredictionPage onResult={record} />} />
+            <Route path="entrenamiento" element={<TrainingPage />} />
+            <Route path="cluster" element={session.rol === 'admin' ? <ClusterPage /> : <Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </RealtimeProvider>
+    </SessionContext.Provider>
   )
 }
 
 export function AppRoutes() {
-  const [user, setUser] = useState(readDemoUser)
+  const [session, setSession] = useState<Session | null>(activeSession)
+  const [notice, setNotice] = useState('')
 
-  function logout() {
+  const logout = useCallback((reason = '') => {
     clearPredictionHistory()
-    signOutDemo()
-    setUser(null)
-  }
+    signOut()
+    setNotice(reason)
+    setSession(null)
+  }, [])
+
+  useEffect(() => {
+    onUnauthorized(() => logout('Tu sesión expiró. Vuelve a iniciar sesión.'))
+    return () => onUnauthorized(null)
+  }, [logout])
+
+  // Sign out automatically when the token expires.
+  useEffect(() => {
+    if (!session) return
+    const remaining = Date.parse(session.expira) - Date.now()
+    const timer = window.setTimeout(() => logout('Tu sesión expiró. Vuelve a iniciar sesión.'), Math.max(0, remaining))
+    return () => window.clearTimeout(timer)
+  }, [session, logout])
 
   return (
     <Routes>
-      <Route path="/inicio-sesion" element={user ? <Navigate to="/" replace /> : <LoginPage onSignIn={setUser} />} />
-      <Route path="*" element={user ? <WorkspaceRoutes user={user} onSignOut={logout} /> : <Navigate to="/inicio-sesion" replace />} />
+      <Route path="/inicio-sesion" element={session ? <Navigate to="/" replace /> : <LoginPage notice={notice} onSignIn={(value) => { setNotice(''); setSession(value) }} />} />
+      <Route path="*" element={session ? <Workspace session={session} onSignOut={() => logout()} /> : <Navigate to="/inicio-sesion" replace />} />
     </Routes>
   )
 }

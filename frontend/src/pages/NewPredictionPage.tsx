@@ -1,7 +1,8 @@
-import { ArrowRight, ClipboardList, Gauge, RotateCcw } from 'lucide-react'
+import { ArrowRight, ClipboardList, Gauge, RotateCcw, Sparkles } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
+import { PageHeading } from '../components/Cards'
 import { PredictionResult } from '../components/PredictionResult'
 import { createPrediction, errorMessage } from '../services/predictions'
 import { predictionFields } from '../types/prediction'
@@ -20,6 +21,19 @@ const categories = [
   ['works', 'Obras'],
 ]
 
+const samples: PredictionInput[] = [
+  {
+    ocid: 'ocds-dgv273-demo-obra', metodo: 'open', categoria: 'works', fecha_publicacion: '2025-03-14',
+    buyer_id: 'PE-RUC-20131370998', metodo_detalle: 'Licitación Pública',
+    titulo: 'Mejoramiento del servicio educativo en la I.E. N.° 30001', descripcion: 'Ejecución de la obra de infraestructura educativa con aulas, servicios higiénicos y cerco perimétrico.',
+  },
+  {
+    ocid: 'ocds-dgv273-demo-bien', metodo: 'selective', categoria: 'goods', fecha_publicacion: '2025-06-02',
+    buyer_id: 'PE-RUC-20100030595', metodo_detalle: 'Adjudicación Simplificada',
+    titulo: 'Adquisición de medicamentos para el hospital regional', descripcion: 'Suministro de medicamentos e insumos médicos para el primer semestre.',
+  },
+]
+
 const minDate = '2004-01-01'
 const maxDate = '2026-12-31'
 
@@ -35,6 +49,18 @@ export function NewPredictionPage({ onResult }: { onResult: (result: Result) => 
   const [error, setError] = useState('')
   const submitting = useRef(false)
   const dateField = useRef<HTMLInputElement>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const sampleIndex = useRef(0)
+
+  function fillSample() {
+    const sample = samples[sampleIndex.current % samples.length]
+    sampleIndex.current += 1
+    for (const [key, value] of Object.entries(sample)) {
+      const field = form.current?.elements.namedItem(key)
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) field.value = value
+    }
+    setError('')
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -76,17 +102,19 @@ export function NewPredictionPage({ onResult }: { onResult: (result: Result) => 
 
   return (
     <>
-      <div className="page-heading">
-        <h1>Nueva predicción</h1>
-        <p className="muted">Estima el riesgo de desierto o cancelación de un procedimiento.</p>
-      </div>
+      <PageHeading
+        eyebrow="Simulación"
+        title="Nueva predicción"
+        description="Ingresa los datos de un procedimiento antes de convocarlo y estima su riesgo de quedar desierto o cancelarse."
+        actions={<button type="button" className="button secondary" onClick={fillSample}><Sparkles size={17} aria-hidden="true" />Cargar ejemplo</button>}
+      />
       <div className="evaluation-grid">
         <section className="card" aria-labelledby="input-title">
           <div className="section-heading">
             <span className="metric-icon blue-icon"><ClipboardList size={21} aria-hidden="true" /></span>
             <div><h2 id="input-title">Datos de la contratación</h2><p className="muted">La fecha de publicación es obligatoria.</p></div>
           </div>
-          <form noValidate onSubmit={submit} onReset={() => { setResult(null); setError('') }} aria-busy={pending}>
+          <form ref={form} noValidate onSubmit={submit} onReset={() => { setResult(null); setError('') }} aria-busy={pending}>
             <fieldset className="form-grid" disabled={pending} aria-label="Datos de la contratación">
               <label className="field">{predictionFields.ocid}<input name="ocid" placeholder="Ej. ocds-demo-001" /></label>
               <label className="field">{predictionFields.fecha_publicacion}
@@ -94,12 +122,16 @@ export function NewPredictionPage({ onResult }: { onResult: (result: Result) => 
                 <small id="date-hint">Años admitidos por el modelo: 2004–2026.</small>
               </label>
               <label className="field">{predictionFields.metodo}
-                <input name="metodo" list="methods" placeholder="Ej. open" />
-                <datalist id="methods">{methods.map(([code, label]) => <option value={code} key={code}>{label}</option>)}</datalist>
+                <select name="metodo" defaultValue="">
+                  <option value="">Sin especificar</option>
+                  {methods.map(([code, label]) => <option value={code} key={code}>{label}</option>)}
+                </select>
               </label>
               <label className="field">{predictionFields.categoria}
-                <input name="categoria" list="categories" placeholder="Ej. goods" />
-                <datalist id="categories">{categories.map(([code, label]) => <option value={code} key={code}>{label}</option>)}</datalist>
+                <select name="categoria" defaultValue="">
+                  <option value="">Sin especificar</option>
+                  {categories.map(([code, label]) => <option value={code} key={code}>{label}</option>)}
+                </select>
               </label>
               <label className="field">{predictionFields.buyer_id}<input name="buyer_id" placeholder="Ej. ENTIDAD-DEMO" /></label>
               <label className="field">{predictionFields.metodo_detalle}<input name="metodo_detalle" placeholder="Ej. Licitación Pública" /></label>

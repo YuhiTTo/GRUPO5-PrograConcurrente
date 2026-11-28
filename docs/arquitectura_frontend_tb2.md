@@ -1,35 +1,52 @@
-# Arquitectura y experiencia de usuario de SIRCP
+# Arquitectura y experiencia de usuario de SIRCP (TB2)
 
-SIRCP presenta las estimaciones de riesgo de desierto o cancelación para que un analista pueda revisar procedimientos de contratación pública. La interfaz muestra la probabilidad, la clase, el umbral y el modelo entregados por la API.
+SIRCP estima el riesgo de que un procedimiento de contratación pública quede desierto o se cancele. La SPA en React se comunica con la API concentradora en Go mediante REST (JSON) y WebSocket. La API autentica con JWT, guarda las predicciones en MongoDB, usa Redis como caché y coordina el clúster TCP de entrenamiento.
 
-| Ruta | Pantalla | Flujo |
-| --- | --- | --- |
-| `/inicio-sesion` | Inicio de sesión | Ingresar a una sesión de demostración, identificada en pantalla |
-| `/` | Panel de control | Revisar disponibilidad HTTP, conteos, distribución y evaluaciones de la pestaña |
-| `/predicciones/nueva` | Nueva predicción | Completar los datos, evaluar y revisar el resultado |
-| `/predicciones/consulta` | Consultar predicciones | Ingresar un ID de MongoDB y recuperar la contratación y su evaluación |
-| `/entrenamiento` | Entrenamiento y resultados | Pantalla pendiente de integración |
-| `/cluster` | Administración del clúster | Pantalla pendiente de integración |
+## Pantallas y roles
+
+| Ruta | Pantalla | Rol | Flujo |
+| --- | --- | --- | --- |
+| `/inicio-sesion` | Inicio de sesión | Público | Credenciales reales contra `POST /api/v1/auth/login`. Devuelve un JWT HS256 con rol y expiración |
+| `/` | Panel de control | Analista y administrador | Agregados reales de MongoDB, impacto social, riesgo por categoría y método, últimas evaluaciones y predicciones en vivo por WebSocket |
+| `/predicciones/nueva` | Nueva predicción (simulación) | Analista y administrador | Formulario con ejemplos precargados, resultado con escala de probabilidad y umbral |
+| `/predicciones/consulta` | Consultar predicciones | Analista y administrador | Ficha completa por ID de MongoDB |
+| `/entrenamiento` | Entrenamiento y resultados | Analista y administrador. Solo el administrador lanza trabajos | Métricas del modelo, matrices de confusión 2024 y 2025, curva por época, aceleración con goroutines, tiempos del clúster TCP y un formulario para lanzar un entrenamiento distribuido con progreso en vivo |
+| `/cluster` | Administración del clúster | Administrador | Nodos conectados, CPU, memoria, latencia p50/p95/p99, Redis, historial de trabajos y logs en tiempo real |
 
 ## Capas
 
-- `pages` contiene pantallas y los estados de sus formularios.
-- `layouts` y `routes` componen el área de trabajo y controlan el acceso de demostración.
-- `components` reúne la identidad y los componentes compartidos de visualización de resultados.
-- `services` implementa el acceso de demostración y el cliente HTTP con Fetch. `types` refleja el contrato de predicción.
-- `hooks` mantiene las evaluaciones consultadas o creadas durante la sesión de la pestaña.
-- `styles` define colores y estilos compartidos.
+- `pages`: pantallas y el estado de sus formularios.
+- `layouts` y `routes`: estructura del área de trabajo, protección de rutas por sesión y por rol, y cierre de sesión al expirar el token.
+- `context`: `session` expone el usuario autenticado. `realtime` mantiene una conexión WebSocket con reconexión de espera exponencial y reduce los eventos (`metricas`, `prediccion`, `entrenamiento`, `log`) en un estado compartido.
+- `components`: indicadores de estado, gráficos SVG sin dependencias externas, tarjetas y paneles.
+- `services`: `http.ts` centraliza la URL base, el token Bearer, los tiempos de espera y los mensajes de error por código HTTP (401 cierra la sesión). `platform.ts` y `predictions.ts` validan cada respuesta antes de usarla.
+- `hooks`: `useResource` carga y refresca datos REST; `useTheme` aplica el tema claro u oscuro.
+- `styles`: `tokens.css` define el sistema de diseño y `app.css` los componentes.
 
-## Comunicación y datos
+## Seguridad de la integración
 
-React Router cambia de pantalla en la SPA. El cliente envía JSON a `POST /api/v1/predicciones` y consulta `GET /api/v1/predicciones/{id}`. La API Go aplica el modelo PC3 y persiste el resultado en MongoDB. Redis reutiliza cálculos y consultas cuando está disponible. `GET /health` indica que el servidor HTTP responde. Su contrato carece de diagnósticos de MongoDB y Redis.
+- El token se guarda en `sessionStorage`, de modo que se borra al cerrar la pestaña, y se envía como `Authorization: Bearer`. El WebSocket lo recibe como parámetro `token`, porque el navegador no permite cabeceras propias en el handshake.
+- La interfaz oculta las rutas de administración a los analistas, pero la autorización real ocurre en Go: el servidor responde 403 aunque se llame al endpoint directamente.
+- En Docker, nginx sirve la SPA y hace de proxy de `/api` y `/health` en el mismo origen, así que en producción no hace falta CORS. Además agrega `Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options` y `Referrer-Policy`. En desarrollo, Vite usa el mismo proxy, también para el WebSocket.
 
-El dashboard usa los resultados recibidos por la interfaz, cuenta IDs únicos y muestra explícitamente que su alcance es la sesión de la pestaña. La sesión y este historial se conservan al recargar y se limpian al cerrar sesión. Se almacenan resúmenes locales con ID, OCID y resultados. La consulta de la ficha completa se realiza mediante la API.
+## Sistema de diseño y codificación por color
+
+Referencias usadas:
+
+- IBM Carbon, *Status indicator pattern*: cada estado combina forma, color y etiqueta. https://carbondesignsystem.com/patterns/status-indicator-pattern/
+- NHS Scotland Turas, *Status palette*: asocia cada estado a una forma y mantiene el mismo significado en todo el producto. https://www.turasdesignsystem.nhs.scot/design/data-visualisation/status-palette/
+- WCAG 2.1, criterio 1.4.1 (*Use of Color*) y Section508.gov, *Making color usage accessible*. https://www.section508.gov/create/making-color-usage-accessible/
+- The Data School, *Why I stopped using red and green together in dashboards*: explica por qué conviene evitar el par rojo/verde. https://thedataschool.co.uk/vivek-patel/untitled-245
+
+Reglas aplicadas:
+
+1. **El riesgo usa azul y naranja**, nunca verde y rojo. Menor riesgo es azul (`--risk-low`) con un escudo con check; mayor riesgo es naranja (`--risk-high`) con un escudo con alerta. Este par divergente se distingue también con deuteranopía y protanopía.
+2. **Ningún estado depende solo del color.** Cada indicador lleva icono, color y texto: listo con un círculo con check, entrenando con un spinner, advertencia con un triángulo, error con un octágono y en espera con un círculo punteado.
+3. **El índigo de marca solo indica acciones y navegación**, nunca un estado.
+4. **La probabilidad se muestra como una escala continua** con el umbral del modelo marcado, porque el valor crudo es menos útil que su distancia al umbral.
+5. **La latencia toma color según la meta del enunciado (< 100 ms):** verde azulado por debajo de 50 ms, ámbar entre 50 y 100 ms y rojo desde 100 ms.
+6. **Hay tema claro y oscuro con los mismos significados.** Los textos sobre fondos tintados mantienen un contraste de al menos 4,5:1. Las animaciones respetan `prefers-reduced-motion`.
 
 ## Decisiones de interfaz
 
-La navegación lateral agrupa el trabajo del analista y el encabezado identifica la sesión. En pantallas estrechas, el menú se despliega desde el encabezado. Los estados de riesgo combinan texto y color, los controles tienen etiquetas visibles y la interfaz presenta estados vacíos, de carga y de error. La distribución binaria usa barras CSS y valores textuales. El resultado toma la clase y el umbral de la API.
-
-## Integraciones posteriores
-
-El responsable de seguridad debe definir la autenticación real, el manejo de sesión y expiración, la autorización en Go para cada endpoint y las políticas de origen y transporte del entorno de publicación. La sesión de demostración delimita la navegación de la SPA. El backend de PC4 expone actualmente las rutas sin autenticación. Entrenamiento, WebSockets y administración del clúster quedan pendientes.
+La barra lateral agrupa Análisis y Administración, y la segunda solo aparece para el rol administrador. El encabezado muestra el estado de la conexión en tiempo real, el selector de tema y la cuenta. Cada panel tiene estados de carga (skeleton), vacío y error. Los gráficos son SVG con `aria-label` y leyenda textual. En pantallas estrechas, el menú se abre como cajón y las cuadrículas pasan a una sola columna.

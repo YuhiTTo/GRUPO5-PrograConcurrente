@@ -6,7 +6,7 @@ export default defineConfig(({ mode }) => {
   const target = env.API_PROXY_TARGET || 'http://127.0.0.1:8080'
   const proxy = {
     '^/health$': { target, changeOrigin: true },
-    '/api/v1/': { target, changeOrigin: true },
+    '/api/v1/': { target, changeOrigin: true, ws: true },
   }
 
   return { plugins: [react()], server: { proxy }, preview: { proxy } }

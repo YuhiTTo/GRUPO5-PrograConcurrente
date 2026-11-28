@@ -1,13 +1,11 @@
+import { isObject, request, unexpected } from './http'
 import { objectIdPattern, predictionFields } from '../types/prediction'
 import type { PredictionInput, PredictionResult, SavedPrediction } from '../types/prediction'
+import type { Health } from '../types/api'
 
-const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+export { errorMessage } from './http'
+
 const endpoint = '/api/v1/predicciones'
-const unexpected = 'La API devolvió una respuesta inesperada.'
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 function isProportion(value: unknown): value is number {
   return typeof value === 'number' && value >= 0 && value <= 1
@@ -28,61 +26,16 @@ function isPredictionInput(value: unknown): value is PredictionInput {
   return isObject(value) && Object.keys(predictionFields).every((key) => typeof value[key] === 'string')
 }
 
-export function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : unexpected
-}
-
-async function request(path: string, init?: RequestInit): Promise<unknown> {
-  const timeout = AbortSignal.timeout(12_000)
-  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout
-  let response: Response
-  try {
-    response = await fetch(`${baseUrl}${path}`, {
-      ...init,
-      signal,
-      headers: { Accept: 'application/json', ...init?.headers },
-      cache: 'no-store',
-    })
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'TimeoutError') {
-      throw new Error('La API tardó demasiado en responder.', { cause: error })
-    }
-    throw new Error('No se pudo conectar con la API. Comprueba que esté en ejecución.', { cause: error })
-  }
-
-  const body: unknown = await response.json().catch(() => undefined)
-  if (response.ok) {
-    if (body === undefined) throw new Error(unexpected)
-    return body
-  }
-
-  const detail = isObject(body) && typeof body.error === 'string' && body.error.trim()
-  switch (response.status) {
-    case 400: throw new Error(detail || 'Revisa el formato de los datos enviados.')
-    case 404: throw new Error(detail || 'No se encontró el recurso solicitado.')
-    case 503: throw new Error(detail || 'La API no está disponible en este momento.')
-    case 500:
-      if (body === undefined) throw new Error('No se pudo conectar con la API. Comprueba que esté en ejecución.')
-      throw new Error('La API encontró un error interno.')
-    case 502:
-    case 504: throw new Error('No se pudo obtener una respuesta de la API.')
-    default: throw new Error(`La API devolvió un error HTTP ${response.status}.`)
-  }
-}
-
-export async function checkApi(signal: AbortSignal) {
-  const response = await request('/health', { signal })
+export async function checkApi(signal: AbortSignal): Promise<Health> {
+  const response = await request('/health', { signal, auth: false })
   if (!isObject(response) || response.estado !== 'ok' || typeof response.servicio !== 'string') {
     throw new Error(unexpected)
   }
+  return response as unknown as Health
 }
 
 export async function createPrediction(input: PredictionInput) {
-  const response = await request(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  })
+  const response = await request(endpoint, { method: 'POST', json: input })
   if (!isPredictionResult(response)) throw new Error(unexpected)
   return response
 }

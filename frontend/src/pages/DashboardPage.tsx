@@ -1,88 +1,132 @@
-import { ArrowRight, ClipboardCheck, ClipboardList, Plus, TrendingDown, TrendingUp } from 'lucide-react'
+import {
+  ArrowRight, ClipboardCheck, ClipboardList, Gauge, HeartHandshake, Plus, Radio, ShieldAlert, ShieldCheck, Target,
+} from 'lucide-react'
 import { Link } from 'react-router'
-import { ApiStatus } from '../components/ApiStatus'
-import { RiskBadge } from '../components/PredictionResult'
-import { percent, riskLabels } from '../types/prediction'
-import type { PredictionResult } from '../types/prediction'
+import { RiskSplitBars } from '../components/Charts'
+import { EmptyState, PageHeading, Panel, Skeleton, StatCard } from '../components/Cards'
+import { RiskBadge } from '../components/Status'
+import { useRealtime } from '../context/realtime'
+import { useSession } from '../context/session'
+import { useResource } from '../hooks/useResource'
+import { getModel, getStatistics, listPredictions } from '../services/platform'
+import { percent } from '../types/prediction'
 
-export function DashboardPage({ history }: { history: PredictionResult[] }) {
-  const low = history.filter((entry) => entry.clase_predicha === 0).length
-  const high = history.length - low
-  const metrics = [
-    { label: 'Evaluaciones', value: history.length, icon: ClipboardCheck, style: 'blue' },
-    { label: riskLabels[0], value: low, icon: TrendingDown, style: 'green' },
-    { label: riskLabels[1], value: high, icon: TrendingUp, style: 'red' },
-  ]
+const integer = new Intl.NumberFormat('es-PE')
+const time = new Intl.DateTimeFormat('es-PE', { timeStyle: 'medium', timeZone: 'America/Lima' })
+const dateTime = new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Lima' })
+
+const categoryLabels: Record<string, string> = { goods: 'Bienes', services: 'Servicios', works: 'Obras', '': 'Sin categoría' }
+const methodLabels: Record<string, string> = { open: 'Abierto', selective: 'Selectivo', limited: 'Limitado', direct: 'Directo', '': 'Sin método' }
+
+export function DashboardPage() {
+  const session = useSession()
+  const { predictions: live } = useRealtime()
+  // Refresh aggregates whenever a new prediction arrives over WebSocket.
+  const stats = useResource(getStatistics, 15_000, [live.length])
+  const recent = useResource((signal) => listPredictions(8, signal), 15_000, [live.length])
+  const model = useResource(getModel)
+
+  const s = stats.data
+  const recall = model.data?.prueba.recall ?? 0
+  const highShare = s && s.total ? s.alto_riesgo / s.total : 0
 
   return (
     <>
-      <div className="page-heading dashboard-heading">
-        <div>
-          <h1>Panel de control</h1>
-          <p className="muted">Hola, analista. Revisa las evaluaciones de esta sesión.</p>
-        </div>
-        <Link className="button primary" to="/predicciones/nueva"><Plus size={19} aria-hidden="true" />Nueva predicción</Link>
-      </div>
-      <ApiStatus />
-      <dl className="metrics">
-        {metrics.map(({ label, value, icon: Icon, style }) => (
-          <div className="card metric" key={label}>
-            <span className={`metric-icon ${style}-icon`}><Icon size={21} aria-hidden="true" /></span>
-            <div><dt>{label}</dt><dd>{value}</dd></div>
-          </div>
-        ))}
+      <PageHeading
+        eyebrow={`Hola, ${session.usuario}`}
+        title="Panel de control"
+        description="Resumen de las evaluaciones guardadas en MongoDB y de lo que el modelo permite anticipar."
+        actions={<Link className="button primary" to="/predicciones/nueva"><Plus size={18} aria-hidden="true" />Nueva predicción</Link>}
+      />
+
+      {stats.error && <p className="alert error" role="alert">{stats.error}</p>}
+
+      <dl className="stats-grid">
+        <StatCard icon={ClipboardCheck} label="Evaluaciones guardadas" value={s ? integer.format(s.total) : '—'} hint={s ? `${integer.format(s.ultimas_24h)} en las últimas 24 h` : 'Cargando…'} />
+        <StatCard icon={ShieldAlert} accent="high" label="Mayor riesgo" value={s ? integer.format(s.alto_riesgo) : '—'} hint={s ? `${percent.format(highShare)} del total` : undefined} />
+        <StatCard icon={ShieldCheck} accent="low" label="Menor riesgo" value={s ? integer.format(s.bajo_riesgo) : '—'} hint={s ? `${percent.format(1 - highShare)} del total` : undefined} />
+        <StatCard icon={Gauge} accent="idle" label="Probabilidad promedio" value={s ? percent.format(s.probabilidad_promedio) : '—'} hint={model.data ? `Umbral del modelo: ${percent.format(model.data.umbral)}` : undefined} />
       </dl>
+
+      <section className="impact card" aria-labelledby="impact-title">
+        <span className="impact-icon"><HeartHandshake size={26} aria-hidden="true" /></span>
+        <div>
+          <p className="eyebrow">Impacto social</p>
+          <h2 id="impact-title">
+            {model.data
+              ? `De cada 100 procedimientos que quedarían desiertos o se cancelarían, el modelo alerta ${Math.round(recall * 100)} antes de convocarlos.`
+              : 'Calculando el impacto del modelo…'}
+          </h2>
+          <p className="muted">
+            Un procedimiento desierto obliga a convocar de nuevo y retrasa la entrega de medicinas, obras y servicios a la ciudadanía.
+            El dato sale de la prueba exploratoria de 2025 ({model.data ? integer.format(model.data.prueba.total ?? 0) : '—'} procedimientos, recall {percent.format(recall)}).
+            El historial del OECE supera los 2,7 millones de procedimientos.
+          </p>
+        </div>
+        <Link className="text-link" to="/entrenamiento">Ver métricas <ArrowRight size={16} aria-hidden="true" /></Link>
+      </section>
+
       <div className="dashboard-grid">
-        <section className="card" aria-labelledby="distribution-title">
-          <h2 id="distribution-title">Distribución de resultados</h2>
-          <p className="muted card-subtitle">Por nivel de riesgo de la API</p>
-          {history.length === 0 ? (
-            <div className="distribution-empty">
-              {([0, 1] as const).map((risk) => (
-                <div className="distribution-row" key={risk}>
-                  <RiskBadge risk={risk} /><span>—</span><div className="distribution-track" aria-hidden="true" />
-                </div>
-              ))}
-            </div>
+        <Panel title="Riesgo por categoría" subtitle="Evaluaciones guardadas, separadas por clase predicha">
+          {!s ? <Skeleton /> : s.por_categoria.length === 0 ? (
+            <EmptyState icon={Target} title="Sin datos todavía">Crea una predicción para ver la distribución.</EmptyState>
           ) : (
-            <div className="distribution">
-              {([0, 1] as const).map((risk) => {
-                const share = (risk === 0 ? low : high) / history.length
-                return (
-                  <div className="distribution-row" key={risk}>
-                    <RiskBadge risk={risk} /><strong>{percent.format(share)}</strong>
-                    <div className="distribution-track" aria-hidden="true"><span className={`bar-${risk}`} style={{ width: `${share * 100}%` }} /></div>
-                  </div>
-                )
-              })}
+            <>
+              <RiskSplitBars rows={s.por_categoria.map((g) => ({ label: categoryLabels[g.clave] ?? g.clave, total: g.total, high: g.alto_riesgo }))} />
+              <div className="legend"><span><i className="swatch-low" />Menor riesgo</span><span><i className="swatch-high" />Mayor riesgo</span></div>
+            </>
+          )}
+        </Panel>
+        <Panel title="Riesgo por método" subtitle="Qué tipo de procedimiento concentra más alertas">
+          {!s ? <Skeleton /> : s.por_metodo.length === 0 ? (
+            <EmptyState icon={Target} title="Sin datos todavía" />
+          ) : (
+            <RiskSplitBars rows={s.por_metodo.map((g) => ({ label: methodLabels[g.clave] ?? g.clave, total: g.total, high: g.alto_riesgo }))} />
+          )}
+        </Panel>
+      </div>
+
+      <div className="dashboard-grid wide-left">
+        <Panel
+          title="Últimas evaluaciones"
+          subtitle="Guardadas en MongoDB"
+          actions={<Link className="text-link" to="/predicciones/consulta">Consultar <ArrowRight size={16} aria-hidden="true" /></Link>}
+        >
+          {!recent.data ? <Skeleton lines={5} /> : recent.data.length === 0 ? (
+            <EmptyState icon={ClipboardList} title="Aún no hay evaluaciones">Crea una predicción para empezar.</EmptyState>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead><tr><th>Procedimiento</th><th>Categoría</th><th>Riesgo</th><th className="num">Prob.</th><th>Fecha</th></tr></thead>
+                <tbody>
+                  {recent.data.map((p) => (
+                    <tr key={p.id}>
+                      <td><Link to={`/predicciones/consulta?id=${p.id}`} className="cell-title"><strong>{p.titulo || p.ocid || 'Sin título'}</strong><code>{p.id}</code></Link></td>
+                      <td>{categoryLabels[p.categoria] ?? p.categoria}</td>
+                      <td><RiskBadge risk={p.clase_predicha} size="sm" /></td>
+                      <td className="num"><strong>{percent.format(p.probabilidad)}</strong></td>
+                      <td className="muted">{dateTime.format(new Date(p.fecha_consulta))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
-        </section>
-        <section className="card" aria-labelledby="recent-title">
-          <div className="recent-heading">
-            <div><h2 id="recent-title">Últimas evaluaciones</h2><p className="muted card-subtitle">Creadas o consultadas en esta sesión</p></div>
-            <Link className="text-link" to="/predicciones/consulta">Consultar <ArrowRight size={16} aria-hidden="true" /></Link>
-          </div>
-          {history.length === 0 ? (
-            <div className="empty table-empty">
-              <ClipboardList size={29} aria-hidden="true" />
-              <h3>Aún no hay evaluaciones</h3>
-              <p className="muted">Crea una predicción o consulta un ID existente.</p>
-            </div>
+        </Panel>
+        <Panel title="En vivo" subtitle="Predicciones recibidas por WebSocket" actions={<Radio size={18} className="pulse" aria-hidden="true" />}>
+          {live.length === 0 ? (
+            <EmptyState icon={Radio} title="Esperando eventos">Cuando alguien evalúe un procedimiento aparecerá aquí al instante.</EmptyState>
           ) : (
-            <ul className="recent-list">
-              {history.slice(0, 5).map((entry) => (
-                <li key={entry.id}>
-                  <Link to={`/predicciones/consulta?id=${entry.id}`} className="recent-id">
-                    <strong>{entry.ocid || 'Contratación sin OCID'}</strong><code>{entry.id}</code>
-                  </Link>
-                  <RiskBadge risk={entry.clase_predicha} />
-                  <strong className="recent-percent">{percent.format(entry.probabilidad)}</strong>
+            <ul className="live-feed" aria-live="polite">
+              {live.slice(0, 8).map((p) => (
+                <li key={p.id} className={`live-${p.clase_predicha}`}>
+                  <RiskBadge risk={p.clase_predicha} size="sm" />
+                  <div><strong>{p.titulo || p.ocid || 'Sin título'}</strong><small>{time.format(new Date(p.hora))} · {percent.format(p.probabilidad)}</small></div>
                 </li>
               ))}
             </ul>
           )}
-        </section>
+        </Panel>
       </div>
     </>
   )

@@ -4,6 +4,9 @@ import { BrowserRouter } from 'react-router'
 import { AppRoutes } from './routes/AppRoutes'
 import './styles/tokens.css'
 import './styles/app.css'
+import { initialTheme } from './hooks/useTheme'
+
+document.documentElement.dataset.theme = initialTheme()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
