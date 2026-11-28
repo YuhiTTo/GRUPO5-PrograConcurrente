@@ -547,12 +547,12 @@ func TestConfiguracionExigeSecretoLargo(t *testing.T) {
 		t.Fatal("sin JWT_SECRET la API no debe iniciar")
 	}
 
-	entorno := map[string]string{"JWT_SECRET": strings.Repeat("x", 32), "JWT_DURACION_MINUTOS": "30", "CONFIAR_PROXY": "true"}
+	entorno := map[string]string{"JWT_SECRET": strings.Repeat("x", 32), "JWT_DURACION_MINUTOS": "30", "PROXY_CONFIABLE": "frontend"}
 	config, err := CargarConfiguracion(func(k string) string { return entorno[k] })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.DuracionToken != 30*time.Minute || !config.ConfiarProxy || config.Direccion != ":8080" {
+	if config.DuracionToken != 30*time.Minute || config.ProxyConfiable != "frontend" || config.Direccion != ":8080" {
 		t.Fatalf("configuración incorrecta: %+v", config)
 	}
 }

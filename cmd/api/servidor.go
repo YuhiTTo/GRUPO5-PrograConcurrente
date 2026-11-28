@@ -53,7 +53,7 @@ type Dependencias struct {
 	Firmador     *seguridad.Firmador
 	Credenciales *seguridad.Credenciales
 	CORS         *seguridad.PoliticaCORS
-	ConfiarProxy bool
+	Proxy        *seguridad.ProxyConfiable
 	Logs         *monitoreo.RegistroLogs
 }
 

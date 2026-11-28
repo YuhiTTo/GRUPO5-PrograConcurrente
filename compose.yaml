@@ -14,8 +14,8 @@ services:
       - "/app/data/modelo_pc4_docker.json"
     volumes:
       - ./data:/app/data
-    ports:
-      - "127.0.0.1:9000:9000"
+    # TCP 9000 and HTTP 9100 stay inside the Docker network: worker
+    # registration and job control have no authentication of their own.
     restart: unless-stopped
 
   worker-1:
@@ -100,8 +100,9 @@ services:
       ANALISTA_USUARIO: ${ANALISTA_USUARIO:?copie .env.example a .env}
       ANALISTA_CLAVE: ${ANALISTA_CLAVE:?copie .env.example a .env}
       CORS_ORIGENES: ${CORS_ORIGENES:-http://localhost:5173}
-      # nginx (frontend) sets X-Real-IP; the login limiter uses it per client.
-      CONFIAR_PROXY: "true"
+      # Only connections from the nginx container may set X-Real-IP, so direct
+      # calls to the published port 8080 cannot spoof their address.
+      PROXY_CONFIABLE: frontend
     depends_on:
       coordinador:
         condition: service_started

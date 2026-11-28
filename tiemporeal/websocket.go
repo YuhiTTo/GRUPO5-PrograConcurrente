@@ -34,6 +34,7 @@ const (
 	CierreNormal       uint16 = 1000
 	CierreProtocolo    uint16 = 1002
 	CierreMuyGrande    uint16 = 1009
+	CierrePolitica     uint16 = 1008
 	CierreSinRespuesta uint16 = 1001
 )
 

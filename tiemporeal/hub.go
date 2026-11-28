@@ -165,6 +165,13 @@ func (h *Hub) Descartados() int {
 // goroutine de escritura (única dueña de las escrituras) y lee en la
 // goroutine actual los frames del cliente (ping, pong, cierre).
 func (h *Hub) Atender(ctx context.Context, conn *Conexion, rol string) {
+	h.AtenderHasta(ctx, conn, rol, time.Time{})
+}
+
+// AtenderHasta es Atender con vencimiento: al llegar a vence (la expiración
+// del token) el servidor cierra la conexión con el código 1008. Un vence cero
+// no impone límite.
+func (h *Hub) AtenderHasta(ctx context.Context, conn *Conexion, rol string, vence time.Time) {
 	cliente := NuevoCliente(rol, TamanoBufferCliente)
 	if !h.Registrar(ctx, cliente) {
 		_ = conn.Escribir(OpCierre, PayloadCierre(CierreSinRespuesta, "servidor detenido"), PlazoEscritura)
@@ -177,6 +184,14 @@ func (h *Hub) Atender(ctx context.Context, conn *Conexion, rol string) {
 		defer close(terminoEscritura)
 		escribir(conn, cliente)
 	}()
+
+	if !vence.IsZero() {
+		// El escritor envía el cierre y cierra el socket, lo que termina leer().
+		vencimiento := time.AfterFunc(time.Until(vence), func() {
+			enviarControl(cliente, Frame{Opcode: OpCierre, Payload: PayloadCierre(CierrePolitica, "token vencido")})
+		})
+		defer vencimiento.Stop()
+	}
 
 	leer(conn, cliente)
 

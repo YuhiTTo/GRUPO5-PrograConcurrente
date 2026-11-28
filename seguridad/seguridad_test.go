@@ -233,15 +233,58 @@ func TestLimitadorConcurrente(t *testing.T) {
 }
 
 func TestIPCliente(t *testing.T) {
-	r := httptest.NewRequest(http.MethodGet, "/", nil)
-	r.RemoteAddr = "10.0.0.5:4321"
-	r.Header.Set("X-Real-IP", "8.8.8.8")
+	proxy := NuevoProxyConfiable("frontend", func(host string) ([]string, error) {
+		return []string{"172.18.0.9"}, nil
+	})
 
-	if ip := IPCliente(r, false); ip != "10.0.0.5" {
-		t.Fatalf("sin proxy confiable debe usar RemoteAddr: %s", ip)
+	desdeProxy := httptest.NewRequest(http.MethodGet, "/", nil)
+	desdeProxy.RemoteAddr = "172.18.0.9:4321"
+	desdeProxy.Header.Set("X-Real-IP", "8.8.8.8")
+
+	if ip := IPCliente(desdeProxy, nil); ip != "172.18.0.9" {
+		t.Fatalf("sin proxy configurado debe usar RemoteAddr: %s", ip)
 	}
-	if ip := IPCliente(r, true); ip != "8.8.8.8" {
-		t.Fatalf("con proxy confiable debe usar X-Real-IP: %s", ip)
+	if ip := IPCliente(desdeProxy, proxy); ip != "8.8.8.8" {
+		t.Fatalf("desde el proxy confiable debe usar X-Real-IP: %s", ip)
+	}
+
+	// Una conexión directa (por ejemplo al puerto publicado 8080) no puede
+	// falsificar su IP con la cabecera.
+	directa := httptest.NewRequest(http.MethodGet, "/", nil)
+	directa.RemoteAddr = "172.18.0.1:5555"
+	directa.Header.Set("X-Real-IP", "10.9.9.1")
+	if ip := IPCliente(directa, proxy); ip != "172.18.0.1" {
+		t.Fatalf("una conexión que no viene del proxy no debe usar X-Real-IP: %s", ip)
+	}
+}
+
+func TestProxyConfiableResuelveDeNuevoAlVencer(t *testing.T) {
+	llamadas := 0
+	proxy := NuevoProxyConfiable("frontend", func(string) ([]string, error) {
+		llamadas++
+		return []string{"172.18.0.9"}, nil
+	})
+	proxy.Confia("172.18.0.9")
+	proxy.Confia("172.18.0.9")
+	if llamadas != 1 {
+		t.Fatalf("debe reutilizar la resolución vigente, llamadas=%d", llamadas)
+	}
+	proxy.vence = time.Time{}
+	proxy.Confia("172.18.0.9")
+	if llamadas != 2 {
+		t.Fatalf("debe resolver de nuevo al vencer, llamadas=%d", llamadas)
+	}
+	if NuevoProxyConfiable("", nil) != nil {
+		t.Fatal("sin host no debe existir proxy confiable")
+	}
+}
+
+func TestMismoOrigenComparaEsquema(t *testing.T) {
+	if !MismoOrigen("http://127.0.0.1:8081", "127.0.0.1:8081", "http") {
+		t.Fatal("mismo esquema y host debe ser el mismo origen")
+	}
+	if MismoOrigen("https://127.0.0.1:8081", "127.0.0.1:8081", "http") {
+		t.Fatal("un esquema distinto no es el mismo origen")
 	}
 }
 
@@ -285,10 +328,10 @@ func TestCORS(t *testing.T) {
 	}
 
 	vacia := NuevaPoliticaCORS("")
-	if vacia.Permitido("http://localhost:5173", "api.local") {
+	if vacia.Permitido("http://localhost:5173", "api.local", "http") {
 		t.Fatal("una lista vacía solo admite el mismo origen")
 	}
-	if !vacia.Permitido("http://api.local", "api.local") {
+	if !vacia.Permitido("http://api.local", "api.local", "http") {
 		t.Fatal("el mismo origen siempre se admite")
 	}
 }

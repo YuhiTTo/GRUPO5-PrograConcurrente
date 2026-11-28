@@ -251,7 +251,7 @@ dependencias nuevas).
 
 La especificación completa está en `/docs` (Swagger) y `/openapi.json`.
 Variables nuevas: `JWT_SECRET`, `JWT_DURACION_MINUTOS`, usuarios,
-`CORS_ORIGENES`, `CONFIAR_PROXY`, `COORDINADOR_URL` y `MONGO_URI` (ver
+`CORS_ORIGENES`, `PROXY_CONFIABLE`, `COORDINADOR_URL` y `MONGO_URI` (ver
 `.env.example`). Evidencias en `docs/evidencias/backend_tb2.md`.
 
 ## Informe PC4

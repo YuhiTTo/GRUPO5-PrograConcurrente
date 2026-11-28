@@ -375,3 +375,35 @@ func TestAceptarRechazaSolicitudNormal(t *testing.T) {
 		t.Fatalf("estado %d", w.Code)
 	}
 }
+
+func TestAtenderHastaCierraAlVencerElToken(t *testing.T) {
+	ctx, cancelar := context.WithCancel(context.Background())
+	defer cancelar()
+
+	hub := NuevoHub()
+	go hub.Ejecutar(ctx)
+
+	servidor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := Aceptar(w, r)
+		if err != nil {
+			return
+		}
+		hub.AtenderHasta(ctx, conn, "admin", time.Now().Add(150*time.Millisecond))
+	}))
+	defer servidor.Close()
+
+	conn, lector := clienteWS(t, servidor.URL)
+	defer conn.Close()
+
+	for {
+		opcode, payload := leerFrameServidor(t, conn, lector)
+		if opcode != OpCierre {
+			continue
+		}
+		if len(payload) < 2 || int(payload[0])<<8|int(payload[1]) != int(CierrePolitica) {
+			t.Fatalf("se esperaba cierre 1008 por token vencido: %v", payload)
+		}
+		break
+	}
+	esperar(t, func() bool { return hub.Conectados() == 0 })
+}

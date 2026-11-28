@@ -64,7 +64,7 @@ type Configuracion struct {
 	SecretoJWT     string
 	DuracionToken  time.Duration
 	OrigenesCORS   string
-	ConfiarProxy   bool
+	ProxyConfiable string
 	CoordinadorURL string
 }
 
@@ -94,10 +94,9 @@ func CargarConfiguracion(obtener func(string) string) (Configuracion, error) {
 		config.DuracionToken = time.Duration(minutos) * time.Minute
 	}
 
-	switch strings.ToLower(strings.TrimSpace(obtener("CONFIAR_PROXY"))) {
-	case "1", "true", "si", "sí":
-		config.ConfiarProxy = true
-	}
+	// Nombre de host del proxy inverso propio (nginx); solo sus conexiones
+	// pueden fijar X-Real-IP. Vacío: no se confía en cabeceras de proxy.
+	config.ProxyConfiable = strings.TrimSpace(obtener("PROXY_CONFIABLE"))
 
 	return config, nil
 }
@@ -187,7 +186,7 @@ func ejecutar() error {
 		Firmador:     firmador,
 		Credenciales: credenciales,
 		CORS:         seguridad.NuevaPoliticaCORS(config.OrigenesCORS),
-		ConfiarProxy: config.ConfiarProxy,
+		Proxy:        seguridad.NuevoProxyConfiable(config.ProxyConfiable, nil),
 		Logs:         registroLogs,
 	})
 

@@ -26,23 +26,36 @@ func NuevaPoliticaCORS(lista string) *PoliticaCORS {
 	return politica
 }
 
-// MismoOrigen indica si el origen apunta al mismo host que la solicitud.
-func MismoOrigen(origen, host string) bool {
+// MismoOrigen indica si el origen tiene el mismo esquema y host que la solicitud.
+func MismoOrigen(origen, host, esquema string) bool {
 	u, err := url.Parse(origen)
 	if err != nil || u.Host == "" {
 		return false
 	}
 
-	return strings.EqualFold(u.Host, host)
+	return strings.EqualFold(u.Scheme, esquema) && strings.EqualFold(u.Host, host)
+}
+
+// EsquemaSolicitud devuelve "https" o "http". Detrás de nginx usa
+// X-Forwarded-Proto, que el proxy sobrescribe; un navegador no puede fijar
+// esa cabecera en un handshake WebSocket ni en una solicitud CORS simple.
+func EsquemaSolicitud(r *http.Request) string {
+	if r.TLS != nil {
+		return "https"
+	}
+	if proto := strings.ToLower(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto"))); proto == "https" || proto == "http" {
+		return proto
+	}
+	return "http"
 }
 
 // Permitido indica si un navegador en ese origen puede usar la API.
-func (p *PoliticaCORS) Permitido(origen, host string) bool {
+func (p *PoliticaCORS) Permitido(origen, host, esquema string) bool {
 	if origen == "" {
 		return true
 	}
 
-	if MismoOrigen(origen, host) {
+	if MismoOrigen(origen, host, esquema) {
 		return true
 	}
 
@@ -55,8 +68,9 @@ func (p *PoliticaCORS) Middleware(siguiente http.Handler) http.Handler {
 		origen := r.Header.Get("Origin")
 		w.Header().Add("Vary", "Origin")
 
-		cruzado := origen != "" && !MismoOrigen(origen, r.Host)
-		permitido := p.Permitido(origen, r.Host)
+		esquema := EsquemaSolicitud(r)
+		cruzado := origen != "" && !MismoOrigen(origen, r.Host, esquema)
+		permitido := p.Permitido(origen, r.Host, esquema)
 
 		if cruzado && permitido {
 			w.Header().Set("Access-Control-Allow-Origin", origen)

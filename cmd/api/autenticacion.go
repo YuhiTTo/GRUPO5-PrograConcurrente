@@ -24,7 +24,7 @@ type respuestaLogin struct {
 // manejarLogin valida credenciales y emite un JWT. Se permiten 5 intentos
 // por minuto e IP.
 func (s *Servidor) manejarLogin(w http.ResponseWriter, r *http.Request) {
-	ip := seguridad.IPCliente(r, s.ConfiarProxy)
+	ip := seguridad.IPCliente(r, s.Proxy)
 
 	if !s.limitador.Permitir(ip) {
 		log.Printf("Advertencia: límite de intentos de inicio de sesión superado para %s", ip)

@@ -64,11 +64,16 @@ func (l *Limitador) Permitir(clave string) bool {
 	return true
 }
 
-// IPCliente obtiene la IP del cliente. Solo cuando confiarProxy es true se
-// usa X-Real-IP (o el último salto de X-Forwarded-For), que debe fijar el
-// proxy inverso propio (nginx).
-func IPCliente(r *http.Request, confiarProxy bool) string {
-	if confiarProxy {
+// IPCliente obtiene la IP del cliente. Solo usa X-Real-IP (o el último salto
+// de X-Forwarded-For) cuando la conexión viene del proxy confiable (nginx);
+// así una conexión directa al puerto publicado no puede falsificar su IP.
+func IPCliente(r *http.Request, proxy *ProxyConfiable) string {
+	remota, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		remota = r.RemoteAddr
+	}
+
+	if proxy.Confia(remota) {
 		if ip := strings.TrimSpace(r.Header.Get("X-Real-IP")); ip != "" {
 			return ip
 		}
@@ -81,10 +86,5 @@ func IPCliente(r *http.Request, confiarProxy bool) string {
 		}
 	}
 
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		return r.RemoteAddr
-	}
-
-	return host
+	return remota
 }

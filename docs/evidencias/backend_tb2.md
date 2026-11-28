@@ -108,5 +108,6 @@ pendiente.
   normaliza a la capacidad total de la máquina; fuera de Linux se informa 0.
 - Si el coordinador se reinicia, los workers terminan y deben volver a
   iniciarse (por ejemplo con una política de reinicio en Docker Compose).
-- Con la API detrás de nginx, `CONFIAR_PROXY=true` y la cabecera `X-Real-IP`
-  son necesarias para limitar los intentos por IP real del cliente.
+- La API solo acepta `X-Real-IP` cuando la conexión viene del proxy declarado en `PROXY_CONFIABLE` (en Compose, el contenedor `frontend`; su IP se resuelve por DNS cada 30 s). Una conexión directa al puerto 8080 con `X-Real-IP` falsificado se limita por su IP real.
+- La comparación de mismo origen exige también el mismo esquema (`EsquemaSolicitud`, con `X-Forwarded-Proto` fijado por nginx).
+- La conexión WebSocket se cierra con el código 1008 cuando vence el token (`AtenderHasta`).
