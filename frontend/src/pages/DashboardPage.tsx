@@ -1,5 +1,5 @@
 import {
-  ArrowRight, ClipboardCheck, ClipboardList, Gauge, HeartHandshake, Plus, Radio, ShieldAlert, ShieldCheck, Target,
+  ArrowRight, ClipboardCheck, ClipboardList, Gauge, HeartHandshake, Layers, Plus, Radio, ShieldAlert, ShieldCheck, TableProperties, Target, Workflow, Zap,
 } from 'lucide-react'
 import { Link } from 'react-router'
 import { RiskSplitBars } from '../components/Charts'
@@ -36,7 +36,7 @@ export function DashboardPage() {
         eyebrow={`Hola, ${session.usuario}`}
         title="Panel de control"
         description="Resumen de las evaluaciones guardadas en MongoDB y de lo que el modelo permite anticipar."
-        actions={<Link className="button primary" to="/predicciones/nueva"><Plus size={18} aria-hidden="true" />Nueva predicción</Link>}
+        actions={<Link className="button primary" to="/predicciones/nueva"><Plus size={16} aria-hidden="true" />Nueva predicción</Link>}
       />
 
       {stats.error && <p className="alert error" role="alert">{stats.error}</p>}
@@ -49,25 +49,31 @@ export function DashboardPage() {
       </dl>
 
       <section className="impact card" aria-labelledby="impact-title">
-        <span className="impact-icon"><HeartHandshake size={26} aria-hidden="true" /></span>
-        <div>
-          <p className="eyebrow">Impacto social</p>
-          <h2 id="impact-title">
-            {model.data
-              ? `De cada 100 procedimientos que quedarían desiertos o se cancelarían, el modelo alerta ${Math.round(recall * 100)} antes de convocarlos.`
-              : 'Calculando el impacto del modelo…'}
-          </h2>
-          <p className="muted">
-            Un procedimiento desierto obliga a convocar de nuevo y retrasa la entrega de medicinas, obras y servicios a la ciudadanía.
-            El dato sale de la prueba exploratoria de 2025 ({model.data ? integer.format(model.data.prueba.total ?? 0) : '—'} procedimientos, recall {percent.format(recall)}).
-            El historial del OECE supera los 2,7 millones de procedimientos.
-          </p>
+        <div className="impact-main">
+          <span className="impact-icon"><HeartHandshake size={22} aria-hidden="true" /></span>
+          <div>
+            <p className="eyebrow">Impacto social</p>
+            <h2 id="impact-title">
+              {model.data
+                ? `De cada 100 procedimientos que quedarían desiertos o se cancelarían, el modelo alerta ${Math.round(recall * 100)} antes de convocarlos.`
+                : 'Calculando el impacto del modelo…'}
+            </h2>
+            <p className="muted">
+              Un procedimiento desierto obliga a convocar de nuevo y retrasa la entrega de medicinas, obras y servicios a la ciudadanía.
+              El dato sale de la prueba exploratoria de 2025 ({model.data ? integer.format(model.data.prueba.total ?? 0) : '—'} procedimientos, recall {percent.format(recall)}).
+              El historial del OECE supera los 2,7 millones de procedimientos.
+            </p>
+          </div>
         </div>
-        <Link className="text-link" to="/entrenamiento">Ver métricas <ArrowRight size={16} aria-hidden="true" /></Link>
+        <div className="impact-figure">
+          <strong>{model.data ? Math.round(recall * 100) : '—'}<small> / 100</small></strong>
+          <span>alertas anticipadas</span>
+          <Link className="text-link" to="/entrenamiento">Ver métricas <ArrowRight size={16} aria-hidden="true" /></Link>
+        </div>
       </section>
 
       <div className="dashboard-grid">
-        <Panel title="Riesgo por categoría" subtitle="Evaluaciones guardadas, separadas por clase predicha">
+        <Panel icon={Layers} title="Riesgo por categoría" subtitle="Evaluaciones guardadas, separadas por clase predicha">
           {!s ? <Skeleton /> : s.por_categoria.length === 0 ? (
             <EmptyState icon={Target} title="Sin datos todavía">Crea una predicción para ver la distribución.</EmptyState>
           ) : (
@@ -77,7 +83,7 @@ export function DashboardPage() {
             </>
           )}
         </Panel>
-        <Panel title="Riesgo por método" subtitle="Qué tipo de procedimiento concentra más alertas">
+        <Panel icon={Workflow} title="Riesgo por método" subtitle="Qué tipo de procedimiento concentra más alertas">
           {!s ? <Skeleton /> : s.por_metodo.length === 0 ? (
             <EmptyState icon={Target} title="Sin datos todavía" />
           ) : (
@@ -88,6 +94,7 @@ export function DashboardPage() {
 
       <div className="dashboard-grid wide-left">
         <Panel
+          icon={TableProperties}
           title="Últimas evaluaciones"
           subtitle="Guardadas en MongoDB"
           actions={<Link className="text-link" to="/predicciones/consulta">Consultar <ArrowRight size={16} aria-hidden="true" /></Link>}
@@ -113,7 +120,7 @@ export function DashboardPage() {
             </div>
           )}
         </Panel>
-        <Panel title="En vivo" subtitle="Predicciones recibidas por WebSocket" actions={<Radio size={18} className="pulse" aria-hidden="true" />}>
+        <Panel icon={Zap} accent="high" title="En vivo" subtitle="Predicciones recibidas por WebSocket" actions={<Radio size={18} className="pulse" aria-hidden="true" />}>
           {live.length === 0 ? (
             <EmptyState icon={Radio} title="Esperando eventos">Cuando alguien evalúe un procedimiento aparecerá aquí al instante.</EmptyState>
           ) : (

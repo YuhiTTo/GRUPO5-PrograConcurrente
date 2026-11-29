@@ -72,8 +72,9 @@ Opciones: `-n` (cantidad), `-anio` (año de publicación), `-semilla` (muestra
 reproducible) y `-api` (por defecto `http://localhost:8081`). El inicio de
 sesión admite 5 intentos por minuto e IP; el script inicia sesión una sola vez.
 
-## 6. Guion del video (unos 8 minutos)
+## 6. Guion del video (máximo 6 minutos)
 
+El enunciado exige como máximo 6 minutos y que participen los tres integrantes.
 Grabe en una ventana de 1440 × 900 o mayor. Cada escena indica qué requisito
 del enunciado demuestra.
 

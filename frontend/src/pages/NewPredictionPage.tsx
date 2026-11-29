@@ -106,12 +106,12 @@ export function NewPredictionPage({ onResult }: { onResult: (result: Result) => 
         eyebrow="Simulación"
         title="Nueva predicción"
         description="Ingresa los datos de un procedimiento antes de convocarlo y estima su riesgo de quedar desierto o cancelarse."
-        actions={<button type="button" className="button secondary" onClick={fillSample}><Sparkles size={17} aria-hidden="true" />Cargar ejemplo</button>}
+        actions={<button type="button" className="button secondary" onClick={fillSample}><Sparkles size={16} aria-hidden="true" />Cargar ejemplo</button>}
       />
       <div className="evaluation-grid">
         <section className="card" aria-labelledby="input-title">
           <div className="section-heading">
-            <span className="metric-icon blue-icon"><ClipboardList size={21} aria-hidden="true" /></span>
+            <span className="metric-icon"><ClipboardList size={20} aria-hidden="true" /></span>
             <div><h2 id="input-title">Datos de la contratación</h2><p className="muted">La fecha de publicación es obligatoria.</p></div>
           </div>
           <form ref={form} noValidate onSubmit={submit} onReset={() => { setResult(null); setError('') }} aria-busy={pending}>
@@ -140,8 +140,8 @@ export function NewPredictionPage({ onResult }: { onResult: (result: Result) => 
             </fieldset>
             {error && <p className="alert error form-error" role="alert">{error}</p>}
             <div className="form-actions">
-              <button className="button secondary" type="reset" disabled={pending}><RotateCcw size={17} aria-hidden="true" />Limpiar</button>
-              <button className="button primary" disabled={pending}><Gauge size={19} aria-hidden="true" />{pending ? 'Evaluando…' : 'Evaluar riesgo'}</button>
+              <button className="button secondary" type="reset" disabled={pending}><RotateCcw size={16} aria-hidden="true" />Limpiar</button>
+              <button className="button primary" disabled={pending}><Gauge size={16} aria-hidden="true" />{pending ? 'Evaluando…' : 'Evaluar riesgo'}</button>
             </div>
           </form>
         </section>
@@ -153,7 +153,7 @@ export function NewPredictionPage({ onResult }: { onResult: (result: Result) => 
             </>
           ) : (
             <section className="card empty result-empty" aria-live="polite">
-              <span className="metric-icon blue-icon"><Gauge size={25} aria-hidden="true" /></span>
+              <span className="metric-icon is-large"><Gauge size={22} aria-hidden="true" /></span>
               <h2>{pending ? 'Evaluación en curso' : 'Resultado de la evaluación'}</h2>
               <p className="muted">{pending ? 'Esperando la respuesta de la API.' : 'Aquí aparecerán la probabilidad de riesgo y la clasificación cuando envíes el formulario.'}</p>
             </section>

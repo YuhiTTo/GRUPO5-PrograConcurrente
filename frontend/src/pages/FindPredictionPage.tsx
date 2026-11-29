@@ -1,4 +1,4 @@
-import { FileSearch, Search } from 'lucide-react'
+import { FileSearch, FileText, Search } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
@@ -55,7 +55,7 @@ function SearchForm({ initialId, onResult }: { initialId: string; onResult: (res
       <PageHeading eyebrow="MongoDB" title="Consultar predicciones" description="Recupera una evaluación guardada mediante su identificador. También puedes abrirla desde el panel de control." />
       <section className="card search-card" aria-labelledby="search-title">
         <div className="section-heading">
-          <span className="metric-icon blue-icon"><FileSearch size={21} aria-hidden="true" /></span>
+          <span className="metric-icon"><FileSearch size={20} aria-hidden="true" /></span>
           <h2 id="search-title">Buscar por identificador</h2>
         </div>
         <form onSubmit={submit} aria-busy={pending}>
@@ -63,7 +63,7 @@ function SearchForm({ initialId, onResult }: { initialId: string; onResult: (res
             <label className="field">ID de predicción
               <input ref={idField} value={id} onChange={(event) => setId(event.target.value)} autoComplete="off" spellCheck={false} placeholder="Ej. 6b0298af4e67977777dc8cbe" disabled={pending} />
             </label>
-            <button className="button primary" disabled={pending}><Search size={18} aria-hidden="true" />{pending ? 'Buscando…' : 'Buscar predicción'}</button>
+            <button className="button primary" disabled={pending}><Search size={16} aria-hidden="true" />{pending ? 'Buscando…' : 'Buscar predicción'}</button>
           </div>
           {error && <p className="alert error form-error" role="alert">{error}</p>}
         </form>
@@ -71,8 +71,10 @@ function SearchForm({ initialId, onResult }: { initialId: string; onResult: (res
       {saved && (
         <div className="evaluation-grid lookup-grid">
           <section className="card" aria-labelledby="saved-title">
-            <h2 id="saved-title">Contratación registrada</h2>
-            <p className="muted card-subtitle">Evaluada el {dateFormat.format(new Date(saved.date))} (Lima)</p>
+            <div className="section-heading">
+              <span className="metric-icon"><FileText size={20} aria-hidden="true" /></span>
+              <div><h2 id="saved-title">Contratación registrada</h2><p className="muted card-subtitle">Evaluada el {dateFormat.format(new Date(saved.date))} (Lima)</p></div>
+            </div>
             <dl className="details-list">
               {(Object.keys(predictionFields) as (keyof PredictionInput)[]).map((key) => (
                 <div key={key} className={key === 'titulo' || key === 'descripcion' ? 'full-width' : ''}>

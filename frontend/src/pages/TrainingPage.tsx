@@ -1,4 +1,4 @@
-import { Activity, BrainCircuit, Cpu, Network, Play, Timer } from 'lucide-react'
+import { Activity, BrainCircuit, ChartColumn, ChartLine, Cpu, Grid2x2Check, Network, Play, Rocket, Timer, Workflow } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { BarChart, ConfusionMatrix, LineChart, ProgressBar } from '../components/Charts'
@@ -79,7 +79,7 @@ function LaunchForm() {
         </select>
         <small>Cada mini-lote se reparte entre los workers conectados.</small>
       </label>
-      <button className="button primary" disabled={pending}><Play size={17} aria-hidden="true" />{pending ? 'Enviando…' : 'Iniciar entrenamiento distribuido'}</button>
+      <button className="button primary" disabled={pending}><Play size={16} aria-hidden="true" />{pending ? 'Enviando…' : 'Iniciar entrenamiento distribuido'}</button>
       {message && <p className={`alert ${message.kind === 'ok' ? 'success' : 'error'}`} role={message.kind === 'ok' ? 'status' : 'alert'}>{message.text}</p>}
     </form>
   )
@@ -111,7 +111,7 @@ export function TrainingPage() {
       </dl>
 
       <div className="dashboard-grid">
-        <Panel title="Entrenamiento distribuido" subtitle={isAdmin ? 'Configura y lanza un trabajo en el clúster TCP' : 'Seguimiento en tiempo real del clúster'}>
+        <Panel icon={Workflow} title="Entrenamiento distribuido" subtitle={isAdmin ? 'Configura y lanza un trabajo en el clúster TCP' : 'Seguimiento en tiempo real del clúster'}>
           {isAdmin && <LaunchForm />}
           {job ? <JobProgress job={job} /> : (
             <EmptyState icon={Cpu} title="Sin trabajos en curso">
@@ -119,7 +119,7 @@ export function TrainingPage() {
             </EmptyState>
           )}
         </Panel>
-        <Panel title="Curva de validación" subtitle={m ? `AUC-ROC y pérdida por época en validación 2024. PC3 eligió la época ${m.historial.reduce((best, h) => (h.auc_roc_validacion > best.auc_roc_validacion ? h : best), m.historial[0]).epoca}.` : undefined}>
+        <Panel icon={ChartLine} title="Curva de validación" subtitle={m ? `AUC-ROC y pérdida por época en validación 2024. PC3 eligió la época ${m.historial.reduce((best, h) => (h.auc_roc_validacion > best.auc_roc_validacion ? h : best), m.historial[0]).epoca}.` : undefined}>
           {!m ? <Skeleton lines={4} /> : (
             <LineChart
               title="AUC y pérdida de validación por época"
@@ -137,16 +137,16 @@ export function TrainingPage() {
       </div>
 
       <div className="dashboard-grid">
-        <Panel title="Matriz de confusión · validación 2024" subtitle={m ? `Umbral ${percent.format(m.umbral)} · precisión ${percent.format(m.validacion.precision)} · F1 ${decimal.format(m.validacion.f1)}` : undefined}>
+        <Panel icon={Grid2x2Check} title="Matriz de confusión · validación 2024" subtitle={m ? `Umbral ${percent.format(m.umbral)} · precisión ${percent.format(m.validacion.precision)} · F1 ${decimal.format(m.validacion.f1)}` : undefined}>
           {!m ? <Skeleton lines={4} /> : <ConfusionMatrix {...m.validacion} />}
         </Panel>
-        <Panel title="Matriz de confusión · prueba 2025" subtitle={m ? `Precisión ${percent.format(m.prueba.precision)} · recall ${percent.format(m.prueba.recall)} · F1 ${decimal.format(m.prueba.f1)}` : undefined}>
+        <Panel icon={Grid2x2Check} title="Matriz de confusión · prueba 2025" subtitle={m ? `Precisión ${percent.format(m.prueba.precision)} · recall ${percent.format(m.prueba.recall)} · F1 ${decimal.format(m.prueba.f1)}` : undefined}>
           {!m ? <Skeleton lines={4} /> : <ConfusionMatrix {...m.prueba} />}
         </Panel>
       </div>
 
       <div className="dashboard-grid">
-        <Panel title="Aceleración con goroutines (PC3)" subtitle="Speedup real frente al ideal lineal, mismo modelo y misma pérdida final">
+        <Panel icon={Rocket} title="Aceleración con goroutines (PC3)" subtitle="Speedup real frente al ideal lineal, mismo modelo y misma pérdida final">
           {!b ? <Skeleton lines={4} /> : (
             <LineChart
               title="Aceleración por número de workers"
@@ -159,7 +159,7 @@ export function TrainingPage() {
             />
           )}
         </Panel>
-        <Panel title="Clúster TCP (PC4)" subtitle="Tiempo promedio por mini-lote en Docker. Con más nodos domina el costo de serializar los pesos.">
+        <Panel icon={ChartColumn} title="Clúster TCP (PC4)" subtitle="Tiempo promedio por mini-lote en Docker. Con más nodos domina el costo de serializar los pesos.">
           {!b ? <Skeleton lines={4} /> : (
             <BarChart
               title="Tiempo promedio por número de workers TCP"

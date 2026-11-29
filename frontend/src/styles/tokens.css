@@ -63,6 +63,18 @@
   --chart-4: #8b46c9;
   --chart-grid: #e6eaf2;
 
+  /* Spacing scale (8 px base; 4 px half-step for tight inline gaps) */
+  --space-half: 4px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-5: 40px;
+  --space-6: 48px;
+
+  /* Icon system: lucide, one stroke width everywhere */
+  --icon-stroke: 1.75;
+
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 18px;
