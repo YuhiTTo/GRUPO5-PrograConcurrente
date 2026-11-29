@@ -27,7 +27,7 @@ export function RiskBadge({ risk, size = 'md' }: { risk: 0 | 1; size?: 'sm' | 'm
   const Icon = risk === 1 ? ShieldAlert : ShieldCheck
   return (
     <span className={`risk-badge risk-${risk} risk-${size}`}>
-      <Icon size={size === 'sm' ? 13 : 15} aria-hidden="true" />
+      <Icon size={size === 'sm' ? 14 : 16} aria-hidden="true" />
       {riskLabels[risk]}
     </span>
   )
