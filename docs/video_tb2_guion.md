@@ -7,6 +7,9 @@ por debajo del máximo de 6 minutos, y tiene tres bloques, uno por integrante.
 - Video sin voz: `~/Videos/SIRCP_TB2/SIRCP_TB2_video_sin_voz.mp4`
   (1920 × 1080, 30 fps, sin audio).
 - Cada bloque empieza con un rótulo "Presenta: <nombre>".
+- Presentación de apoyo: `docs/presentacion/SIRCP_TB2_presentacion.pptx` (15
+  diapositivas, también en PDF). Sigue el mismo orden del video y cada
+  diapositiva lleva en las notas el texto que lee su integrante.
 - El texto está escrito para leerse a unas 2.2 palabras por segundo. Cada línea
   indica cuándo empieza dentro del video y dentro de la grabación de su
   integrante.
