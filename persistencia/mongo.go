@@ -48,8 +48,13 @@ func Conectar(ctx context.Context) (*Almacen, error) {
 		return nil, fmt.Errorf("faltan credenciales de MongoDB")
 	}
 
+	uri := strings.TrimSpace(os.Getenv("MONGO_URI"))
+	if uri == "" {
+		uri = "mongodb://mongo:27017"
+	}
+
 	opciones := options.Client().
-		ApplyURI("mongodb://mongo:27017").
+		ApplyURI(uri).
 		SetAuth(options.Credential{
 			Username:   usuario,
 			Password:   clave,
