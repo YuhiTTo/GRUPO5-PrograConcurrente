@@ -249,6 +249,21 @@ dependencias nuevas).
 | `GET /api/v1/cluster` | admin | Workers, trabajo, métricas de la API y logs |
 | `GET /api/v1/ws?token=` | token | Eventos en tiempo real |
 
+### Despliegue TB2 (sistema completo)
+
+```sh
+cp .env.example .env                  # cambie las claves; JWT_SECRET: openssl rand -hex 32
+docker compose up -d --build          # 9 contenedores: clúster, API, frontend, MongoDB y Redis
+curl -s localhost:8081/health
+API_USUARIO=analista API_CLAVE='<clave>' python3 scripts/cargar_demo.py -n 60
+```
+
+La aplicación web queda en http://localhost:8081 y Swagger en
+http://localhost:8080/docs. `scripts/cargar_demo.py` evalúa procedimientos
+reales de 2025 tomados de `data/main.csv` para que el panel muestre datos.
+La guía completa, con el guion del video, la lista de capturas y la solución
+de problemas, está en [`docs/despliegue_tb2.md`](docs/despliegue_tb2.md).
+
 La especificación completa está en `/docs` (Swagger) y `/openapi.json`.
 Variables nuevas: `JWT_SECRET`, `JWT_DURACION_MINUTOS`, usuarios,
 `CORS_ORIGENES`, `PROXY_CONFIABLE`, `COORDINADOR_URL` y `MONGO_URI` (ver
