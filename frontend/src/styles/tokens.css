@@ -1,0 +1,126 @@
+/*
+ * SIRCP design tokens.
+ *
+ * Color coding rules (see docs/arquitectura_frontend_tb2.md):
+ * - Risk uses a blue/orange diverging pair instead of green/red, so it stays
+ *   distinguishable for deuteranopia and protanopia.
+ * - Every status is encoded with color + shape (icon) + text label, never color alone
+ *   (WCAG 1.4.1, Carbon status indicator pattern, NHS status palette).
+ * - Brand indigo is reserved for actions and navigation; it never means a status.
+ * - Text on tinted surfaces keeps at least 4.5:1 contrast in both themes.
+ */
+:root {
+  color-scheme: light;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+
+  /* Neutrals */
+  --bg: #f4f6fb;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-sunken: #eef1f7;
+  --border: #e1e6ef;
+  --border-strong: #cbd3e1;
+  --text: #0f1b2d;
+  --text-2: #3c4a5e;
+  --muted: #5d6b80;
+
+  /* Brand (actions, navigation, focus) */
+  --brand: #3e4fd6;
+  --brand-strong: #2f3db3;
+  --brand-soft: #eceefe;
+  --brand-ink: #ffffff;
+  --sidebar: #0d1630;
+  --sidebar-2: #16214a;
+  --sidebar-text: #c9d1ea;
+
+  /* Risk scale (blue = lower, orange = higher) */
+  --risk-low: #1764b8;
+  --risk-low-soft: #e3f0fd;
+  --risk-low-ink: #0d4a8c;
+  --risk-high: #d4580b;
+  --risk-high-soft: #fff0e3;
+  --risk-high-ink: #9a3a03;
+
+  /* System status */
+  --ok: #0f7b6c;
+  --ok-soft: #dff6f1;
+  --info: #1d6fd8;
+  --info-soft: #e5f0ff;
+  --warn: #a86400;
+  --warn-soft: #fff4d6;
+  --danger: #c2262e;
+  --danger-soft: #fde8e8;
+  --idle: #6b7689;
+  --idle-soft: #eef0f4;
+
+  /* Charts: categorical, ordered for contrast between neighbors */
+  --chart-1: #3e4fd6;
+  --chart-2: #d4580b;
+  --chart-3: #0f7b6c;
+  --chart-4: #8b46c9;
+  --chart-grid: #e6eaf2;
+
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 18px;
+  --shadow-sm: 0 1px 2px rgb(15 27 45 / 6%);
+  --shadow: 0 1px 2px rgb(15 27 45 / 5%), 0 6px 20px -6px rgb(15 27 45 / 10%);
+  --shadow-lg: 0 24px 60px -20px rgb(13 22 48 / 35%);
+  --focus: 0 0 0 3px rgb(62 79 214 / 35%);
+  --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, monospace;
+
+  color: var(--text);
+  background: var(--bg);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a1020;
+  --surface: #111a2e;
+  --surface-2: #152038;
+  --surface-sunken: #0d1528;
+  --border: #22304d;
+  --border-strong: #31426a;
+  --text: #e8edf7;
+  --text-2: #c2cbdc;
+  --muted: #94a1b8;
+
+  --brand: #7d8cff;
+  --brand-strong: #9ba6ff;
+  --brand-soft: #1d2552;
+  --brand-ink: #0a1020;
+  --sidebar: #070c19;
+  --sidebar-2: #111a33;
+  --sidebar-text: #b4bdd6;
+
+  --risk-low: #5aa9f5;
+  --risk-low-soft: #10284a;
+  --risk-low-ink: #9cccfa;
+  --risk-high: #ff9248;
+  --risk-high-soft: #3a1f0c;
+  --risk-high-ink: #ffc196;
+
+  --ok: #3cc9b3;
+  --ok-soft: #0c2d2a;
+  --info: #6aa8ff;
+  --info-soft: #10264a;
+  --warn: #f0b13a;
+  --warn-soft: #33260a;
+  --danger: #ff7b80;
+  --danger-soft: #3b1418;
+  --idle: #94a1b8;
+  --idle-soft: #1a2439;
+
+  --chart-1: #7d8cff;
+  --chart-2: #ff9248;
+  --chart-3: #3cc9b3;
+  --chart-4: #c18cff;
+  --chart-grid: #22304d;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 30%);
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px -8px rgb(0 0 0 / 45%);
+  --focus: 0 0 0 3px rgb(125 140 255 / 45%);
+}

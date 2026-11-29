@@ -1,364 +1,1446 @@
 {
-    "openapi": "3.0.3",
-    "info": {
-        "title": "API de Predicción de Riesgo en Compras Públicas",
-        "version": "1.1.0",
-        "description": "API REST en Go para estimar riesgo de desierto o cancelación de contrataciones públicas. Usa el modelo de referencia PC3 y almacena las predicciones en MongoDB. Prototipo académico."
-    },
-    "servers": [
-        {
-            "url": "/",
-            "description": "Servidor de la API"
-        }
-    ],
-    "tags": [
-        {
-            "name": "Salud",
-            "description": "Comprobar que el servidor HTTP está activo"
-        },
-        {
-            "name": "Predicciones",
-            "description": "Predicción de riesgo y consulta de resultados persistidos en MongoDB"
-        }
-    ],
-    "paths": {
-        "/health": {
-            "get": {
-                "tags": [
-                    "Salud"
-                ],
-                "summary": "Verificar el estado de la API",
-                "operationId": "verificarSalud",
-                "responses": {
-                    "200": {
-                        "description": "Servidor HTTP activo",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "estado": {
-                                            "type": "string",
-                                            "example": "ok"
-                                        },
-                                        "servicio": {
-                                            "type": "string",
-                                            "example": "api-pc4"
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/predicciones": {
-            "post": {
-                "tags": [
-                    "Predicciones"
-                ],
-                "summary": "Calcular y guardar una predicción",
-                "description": "Calcula el riesgo usando el modelo de referencia PC3, guarda la predicción en MongoDB y devuelve su identificador. Si falla el guardado, devuelve HTTP 503.",
-                "operationId": "realizarPrediccion",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SolicitudPrediccion"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Predicción calculada y guardada correctamente",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/RespuestaPrediccion"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "Datos o JSON inválidos",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Error"
-                                }
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "Error al guardar en MongoDB",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Error"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/v1/predicciones/{id}": {
-            "get": {
-                "tags": [
-                    "Predicciones"
-                ],
-                "summary": "Consultar una predicción guardada por ID",
-                "operationId": "buscarPrediccionPorId",
-                "parameters": [
-                    {
-                        "name": "id",
-                        "in": "path",
-                        "required": true,
-                        "description": "Identificador hexadecimal ObjectID de MongoDB (24 caracteres)",
-                        "schema": {
-                            "type": "string",
-                            "pattern": "^[a-fA-F0-9]{24}$",
-                            "example": "6b0298af4e67977777dc8cbe"
-                        }
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Predicción recuperada",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ConsultaPrediccion"
-                                }
-                            }
-                        }
-                    },
-                    "400": {
-                        "description": "ID con formato inválido",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Error"
-                                }
-                            }
-                        }
-                    },
-                    "404": {
-                        "description": "No existe una predicción con ese ID",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Error"
-                                }
-                            }
-                        }
-                    },
-                    "503": {
-                        "description": "Error de consulta a MongoDB",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/Error"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    },
-    "components": {
-        "schemas": {
-            "SolicitudPrediccion": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                    "fecha_publicacion"
-                ],
-                "properties": {
-                    "ocid": {
-                        "type": "string",
-                        "example": "ocds-demo-001"
-                    },
-                    "metodo": {
-                        "type": "string",
-                        "example": "open"
-                    },
-                    "categoria": {
-                        "type": "string",
-                        "example": "goods"
-                    },
-                    "fecha_publicacion": {
-                        "type": "string",
-                        "format": "date",
-                        "example": "2025-05-20"
-                    },
-                    "buyer_id": {
-                        "type": "string",
-                        "example": "ENTIDAD-DEMO"
-                    },
-                    "metodo_detalle": {
-                        "type": "string",
-                        "example": "Licitacion Publica"
-                    },
-                    "titulo": {
-                        "type": "string",
-                        "example": "Adquisicion de equipos informaticos"
-                    },
-                    "descripcion": {
-                        "type": "string",
-                        "example": "Compra de computadoras para oficinas"
-                    }
-                }
-            },
-            "RespuestaPrediccion": {
-                "type": "object",
-                "required": [
-                    "id",
-                    "ocid",
-                    "probabilidad",
-                    "clase_predicha",
-                    "umbral",
-                    "interpretacion",
-                    "modelo"
-                ],
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "description": "ID del documento guardado en MongoDB",
-                        "example": "6b0298af4e67977777dc8cbe"
-                    },
-                    "ocid": {
-                        "type": "string",
-                        "example": "ocds-demo-001"
-                    },
-                    "probabilidad": {
-                        "type": "number",
-                        "format": "double",
-                        "minimum": 0,
-                        "maximum": 1,
-                        "example": 0.11029151429307214
-                    },
-                    "clase_predicha": {
-                        "type": "integer",
-                        "enum": [
-                            0,
-                            1
-                        ],
-                        "example": 0
-                    },
-                    "umbral": {
-                        "type": "number",
-                        "format": "double",
-                        "example": 0.22
-                    },
-                    "interpretacion": {
-                        "type": "string",
-                        "example": "Menor riesgo estimado"
-                    },
-                    "modelo": {
-                        "type": "string",
-                        "example": "Referencia PC3"
-                    }
-                }
-            },
-            "DocumentoPrediccion": {
-                "type": "object",
-                "description": "Datos de la predicción recuperados de MongoDB",
-                "properties": {
-                    "ocid": {
-                        "type": "string",
-                        "example": "ocds-demo-001"
-                    },
-                    "metodo": {
-                        "type": "string",
-                        "example": "open"
-                    },
-                    "categoria": {
-                        "type": "string",
-                        "example": "goods"
-                    },
-                    "fecha_publicacion": {
-                        "type": "string",
-                        "example": "2025-05-20"
-                    },
-                    "buyer_id": {
-                        "type": "string",
-                        "example": "ENTIDAD-DEMO"
-                    },
-                    "metodo_detalle": {
-                        "type": "string",
-                        "example": "Licitacion Publica"
-                    },
-                    "titulo": {
-                        "type": "string",
-                        "example": "Adquisicion de equipos informaticos"
-                    },
-                    "descripcion": {
-                        "type": "string",
-                        "example": "Compra de computadoras para oficinas"
-                    },
-                    "probabilidad": {
-                        "type": "number",
-                        "format": "double",
-                        "example": 0.11029151429307214
-                    },
-                    "clase_predicha": {
-                        "type": "integer",
-                        "enum": [
-                            0,
-                            1
-                        ],
-                        "example": 0
-                    },
-                    "umbral": {
-                        "type": "number",
-                        "format": "double",
-                        "example": 0.22
-                    },
-                    "interpretacion": {
-                        "type": "string",
-                        "example": "Menor riesgo estimado"
-                    },
-                    "modelo": {
-                        "type": "string",
-                        "example": "Referencia PC3"
-                    },
-                    "fecha_consulta": {
-                        "type": "string",
-                        "format": "date-time",
-                        "example": "2026-11-22T07:24:31.851Z"
-                    }
-                }
-            },
-            "ConsultaPrediccion": {
-                "type": "object",
-                "required": [
-                    "id",
-                    "prediccion"
-                ],
-                "properties": {
-                    "id": {
-                        "type": "string",
-                        "example": "6b0298af4e67977777dc8cbe"
-                    },
-                    "prediccion": {
-                        "$ref": "#/components/schemas/DocumentoPrediccion"
-                    }
-                }
-            },
-            "Error": {
-                "type": "object",
-                "properties": {
-                    "error": {
-                        "type": "string",
-                        "example": "Predicción no encontrada"
-                    }
-                }
-            }
-        }
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API concentradora TB2 - Riesgo en Compras Públicas",
+    "version": "2.0.0",
+    "description": "API REST en Go para estimar el riesgo de desierto o cancelación de contrataciones públicas. Usa el modelo de referencia PC3, guarda las predicciones en MongoDB (caché Redis), autentica con JWT (HS256), coordina el entrenamiento distribuido en el clúster TCP y publica eventos en tiempo real por WebSocket. Prototipo académico."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Servidor de la API"
     }
+  ],
+  "tags": [
+    {
+      "name": "Salud",
+      "description": "Comprobar que el servidor HTTP y sus dependencias están activos"
+    },
+    {
+      "name": "Autenticación",
+      "description": "Inicio de sesión con JWT. Límite: 5 intentos por minuto e IP"
+    },
+    {
+      "name": "Predicciones",
+      "description": "Predicción de riesgo y consulta de resultados persistidos en MongoDB"
+    },
+    {
+      "name": "Resultados",
+      "description": "Estadísticas agregadas, métricas del modelo PC3 y benchmarks"
+    },
+    {
+      "name": "Clúster",
+      "description": "Administración del coordinador TCP y entrenamiento distribuido (solo rol admin)"
+    },
+    {
+      "name": "Tiempo real",
+      "description": "Eventos JSON por WebSocket (RFC 6455)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Salud"
+        ],
+        "summary": "Verificar el estado de la API",
+        "operationId": "verificarSalud",
+        "responses": {
+          "200": {
+            "description": "Estado de la API",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Salud"
+                }
+              }
+            }
+          }
+        },
+        "description": "Indica si la API responde y el estado de MongoDB, Redis y el coordinador. Es pública."
+      }
+    },
+    "/api/v1/predicciones": {
+      "post": {
+        "tags": [
+          "Predicciones"
+        ],
+        "summary": "Calcular y guardar una predicción",
+        "description": "Calcula el riesgo usando el modelo de referencia PC3, guarda la predicción en MongoDB y devuelve su identificador. Si falla el guardado, devuelve HTTP 503. Cada predicción nueva se difunde por WebSocket como evento \"prediccion\".",
+        "operationId": "realizarPrediccion",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudPrediccion"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Predicción calculada y guardada correctamente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaPrediccion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos o JSON inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error al guardar en MongoDB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      },
+      "get": {
+        "tags": [
+          "Predicciones"
+        ],
+        "summary": "Listar las últimas predicciones",
+        "operationId": "listarPredicciones",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "description": "Cantidad máxima (1 a 100, por defecto 20)",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Predicciones, de la más reciente a la más antigua",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListadoPredicciones"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "limite fuera de rango",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "MongoDB no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/predicciones/{id}": {
+      "get": {
+        "tags": [
+          "Predicciones"
+        ],
+        "summary": "Consultar una predicción guardada por ID",
+        "operationId": "buscarPrediccionPorId",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Identificador hexadecimal ObjectID de MongoDB (24 caracteres)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$",
+              "example": "6b0298af4e67977777dc8cbe"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Predicción recuperada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultaPrediccion"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ID con formato inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No existe una predicción con ese ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error de consulta a MongoDB",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Iniciar sesión",
+        "operationId": "iniciarSesion",
+        "description": "Valida usuario y clave (configurados por variables de entorno) y emite un JWT HS256. Roles: analista y admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudLogin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión iniciada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaLogin"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Faltan usuario o clave",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales incorrectas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos (5 por minuto e IP)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/yo": {
+      "get": {
+        "tags": [
+          "Autenticación"
+        ],
+        "summary": "Datos de la sesión actual",
+        "operationId": "sesionActual",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuario, rol y expiración del token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Sesion"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/estadisticas": {
+      "get": {
+        "tags": [
+          "Resultados"
+        ],
+        "summary": "Estadísticas de las predicciones guardadas",
+        "operationId": "estadisticas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Agregados de MongoDB: totales, riesgo alto/bajo, probabilidad promedio, los 10 grupos más frecuentes por categoría y método, y predicciones de las últimas 24 horas.",
+        "responses": {
+          "200": {
+            "description": "Estadísticas agregadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Estadisticas"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "MongoDB no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/modelo": {
+      "get": {
+        "tags": [
+          "Resultados"
+        ],
+        "summary": "Métricas del modelo de referencia PC3",
+        "operationId": "metricasModelo",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "AUC, average precision, matrices de confusión e historial por época",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoModelo"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/entrenamiento/benchmark": {
+      "get": {
+        "tags": [
+          "Resultados"
+        ],
+        "summary": "Benchmarks de aceleración",
+        "operationId": "benchmark",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "paralelo: entrenamiento con goroutines (PC3). cluster: promedio de 5 repeticiones del clúster TCP (PC4).",
+        "responses": {
+          "200": {
+            "description": "Resultados de benchmark",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Benchmark"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/entrenamiento": {
+      "post": {
+        "tags": [
+          "Clúster"
+        ],
+        "summary": "Lanzar un entrenamiento distribuido",
+        "operationId": "lanzarEntrenamiento",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Envía al coordinador TCP un trabajo con los parámetros indicados. El progreso se publica en /api/v1/cluster y por WebSocket (evento \"entrenamiento\"). Requiere rol admin.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SolicitudEntrenamiento"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Trabajo aceptado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaEntrenamiento"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requiere rol admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ya hay un entrenamiento en curso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Coordinador no disponible o sin workers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/cluster": {
+      "get": {
+        "tags": [
+          "Clúster"
+        ],
+        "summary": "Estado del clúster y métricas de la API",
+        "operationId": "estadoCluster",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Estado del coordinador (workers, trabajo actual e historial), métricas del proceso de la API y logs recientes. Requiere rol admin.",
+        "responses": {
+          "200": {
+            "description": "Estado del clúster",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoCluster"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Falta el token o es inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Requiere rol admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ws": {
+      "get": {
+        "tags": [
+          "Tiempo real"
+        ],
+        "summary": "Canal WebSocket de eventos",
+        "operationId": "webSocket",
+        "description": "Conexión WebSocket (RFC 6455). El token va en el parámetro token porque los navegadores no envían cabeceras en el handshake. Mensajes del servidor: {tipo, hora, datos}. tipo: metricas (solo admin, cada 2 s, misma forma que /api/v1/cluster), prediccion (todos), entrenamiento (todos, cuando cambia el trabajo) y log (solo admin). El origen debe estar en CORS_ORIGENES o ser el mismo host.",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "description": "JWT emitido por /api/v1/auth/login",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Protocolo cambiado a WebSocket"
+          },
+          "400": {
+            "description": "Handshake inválido"
+          },
+          "401": {
+            "description": "Token inválido o expirado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origen no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SolicitudPrediccion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fecha_publicacion"
+        ],
+        "properties": {
+          "ocid": {
+            "type": "string",
+            "example": "ocds-demo-001"
+          },
+          "metodo": {
+            "type": "string",
+            "example": "open"
+          },
+          "categoria": {
+            "type": "string",
+            "example": "goods"
+          },
+          "fecha_publicacion": {
+            "type": "string",
+            "format": "date",
+            "example": "2025-05-20"
+          },
+          "buyer_id": {
+            "type": "string",
+            "example": "ENTIDAD-DEMO"
+          },
+          "metodo_detalle": {
+            "type": "string",
+            "example": "Licitacion Publica"
+          },
+          "titulo": {
+            "type": "string",
+            "example": "Adquisicion de equipos informaticos"
+          },
+          "descripcion": {
+            "type": "string",
+            "example": "Compra de computadoras para oficinas"
+          }
+        }
+      },
+      "RespuestaPrediccion": {
+        "type": "object",
+        "required": [
+          "id",
+          "ocid",
+          "probabilidad",
+          "clase_predicha",
+          "umbral",
+          "interpretacion",
+          "modelo"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID del documento guardado en MongoDB",
+            "example": "6b0298af4e67977777dc8cbe"
+          },
+          "ocid": {
+            "type": "string",
+            "example": "ocds-demo-001"
+          },
+          "probabilidad": {
+            "type": "number",
+            "format": "double",
+            "minimum": 0,
+            "maximum": 1,
+            "example": 0.11029151429307214
+          },
+          "clase_predicha": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "example": 0
+          },
+          "umbral": {
+            "type": "number",
+            "format": "double",
+            "example": 0.22
+          },
+          "interpretacion": {
+            "type": "string",
+            "example": "Menor riesgo estimado"
+          },
+          "modelo": {
+            "type": "string",
+            "example": "Referencia PC3"
+          }
+        }
+      },
+      "DocumentoPrediccion": {
+        "type": "object",
+        "description": "Datos de la predicción recuperados de MongoDB",
+        "properties": {
+          "ocid": {
+            "type": "string",
+            "example": "ocds-demo-001"
+          },
+          "metodo": {
+            "type": "string",
+            "example": "open"
+          },
+          "categoria": {
+            "type": "string",
+            "example": "goods"
+          },
+          "fecha_publicacion": {
+            "type": "string",
+            "example": "2025-05-20"
+          },
+          "buyer_id": {
+            "type": "string",
+            "example": "ENTIDAD-DEMO"
+          },
+          "metodo_detalle": {
+            "type": "string",
+            "example": "Licitacion Publica"
+          },
+          "titulo": {
+            "type": "string",
+            "example": "Adquisicion de equipos informaticos"
+          },
+          "descripcion": {
+            "type": "string",
+            "example": "Compra de computadoras para oficinas"
+          },
+          "probabilidad": {
+            "type": "number",
+            "format": "double",
+            "example": 0.11029151429307214
+          },
+          "clase_predicha": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "example": 0
+          },
+          "umbral": {
+            "type": "number",
+            "format": "double",
+            "example": 0.22
+          },
+          "interpretacion": {
+            "type": "string",
+            "example": "Menor riesgo estimado"
+          },
+          "modelo": {
+            "type": "string",
+            "example": "Referencia PC3"
+          },
+          "fecha_consulta": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-11-22T07:24:31.851Z"
+          }
+        }
+      },
+      "ConsultaPrediccion": {
+        "type": "object",
+        "required": [
+          "id",
+          "prediccion"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "6b0298af4e67977777dc8cbe"
+          },
+          "prediccion": {
+            "$ref": "#/components/schemas/DocumentoPrediccion"
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "example": "Predicción no encontrada"
+          }
+        }
+      },
+      "Salud": {
+        "type": "object",
+        "properties": {
+          "estado": {
+            "type": "string",
+            "example": "ok"
+          },
+          "servicio": {
+            "type": "string",
+            "example": "api-pc4"
+          },
+          "mongo": {
+            "type": "boolean"
+          },
+          "redis": {
+            "type": "boolean"
+          },
+          "coordinador": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SolicitudLogin": {
+        "type": "object",
+        "properties": {
+          "usuario": {
+            "type": "string",
+            "example": "admin"
+          },
+          "clave": {
+            "type": "string",
+            "format": "password"
+          }
+        },
+        "required": [
+          "usuario",
+          "clave"
+        ]
+      },
+      "RespuestaLogin": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "usuario": {
+            "type": "string",
+            "example": "admin"
+          },
+          "rol": {
+            "type": "string",
+            "enum": [
+              "analista",
+              "admin"
+            ]
+          },
+          "expira": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Sesion": {
+        "type": "object",
+        "properties": {
+          "usuario": {
+            "type": "string",
+            "example": "admin"
+          },
+          "rol": {
+            "type": "string",
+            "enum": [
+              "analista",
+              "admin"
+            ]
+          },
+          "expira": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResumenPrediccion": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "ocid": {
+            "type": "string"
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "metodo": {
+            "type": "string"
+          },
+          "categoria": {
+            "type": "string"
+          },
+          "probabilidad": {
+            "type": "number"
+          },
+          "clase_predicha": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ]
+          },
+          "umbral": {
+            "type": "number"
+          },
+          "fecha_consulta": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ListadoPredicciones": {
+        "type": "object",
+        "properties": {
+          "predicciones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResumenPrediccion"
+            }
+          }
+        }
+      },
+      "Grupo": {
+        "type": "object",
+        "properties": {
+          "clave": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "alto_riesgo": {
+            "type": "integer"
+          }
+        }
+      },
+      "Estadisticas": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "alto_riesgo": {
+            "type": "integer"
+          },
+          "bajo_riesgo": {
+            "type": "integer"
+          },
+          "probabilidad_promedio": {
+            "type": "number"
+          },
+          "por_categoria": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Grupo"
+            }
+          },
+          "por_metodo": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Grupo"
+            }
+          },
+          "ultimas_24h": {
+            "type": "integer"
+          }
+        }
+      },
+      "MatrizConfusion": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer"
+          },
+          "vp": {
+            "type": "integer"
+          },
+          "vn": {
+            "type": "integer"
+          },
+          "fp": {
+            "type": "integer"
+          },
+          "fn": {
+            "type": "integer"
+          },
+          "exactitud": {
+            "type": "number"
+          },
+          "precision": {
+            "type": "number"
+          },
+          "recall": {
+            "type": "number"
+          },
+          "f1": {
+            "type": "number"
+          }
+        }
+      },
+      "InfoModelo": {
+        "type": "object",
+        "properties": {
+          "descripcion": {
+            "type": "string"
+          },
+          "anio_inicio_entrenamiento": {
+            "type": "integer"
+          },
+          "anio_fin_entrenamiento": {
+            "type": "integer"
+          },
+          "anio_validacion": {
+            "type": "integer"
+          },
+          "registros_entrenamiento": {
+            "type": "integer"
+          },
+          "registros_validacion": {
+            "type": "integer"
+          },
+          "umbral": {
+            "type": "number"
+          },
+          "auc_validacion": {
+            "type": "number"
+          },
+          "auc_prueba": {
+            "type": "number"
+          },
+          "ap_validacion": {
+            "type": "number"
+          },
+          "ap_prueba": {
+            "type": "number"
+          },
+          "validacion": {
+            "$ref": "#/components/schemas/MatrizConfusion"
+          },
+          "prueba": {
+            "$ref": "#/components/schemas/MatrizConfusion"
+          },
+          "historial": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "epoca": {
+                  "type": "integer"
+                },
+                "loss_validacion": {
+                  "type": "number"
+                },
+                "auc_roc_validacion": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Benchmark": {
+        "type": "object",
+        "properties": {
+          "paralelo": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workers": {
+                  "type": "integer"
+                },
+                "tiempo_ms": {
+                  "type": "integer"
+                },
+                "aceleracion": {
+                  "type": "number"
+                },
+                "eficiencia": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "cluster": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "workers": {
+                  "type": "integer"
+                },
+                "tiempo_ms_promedio": {
+                  "type": "number"
+                },
+                "repeticiones": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "SolicitudEntrenamiento": {
+        "type": "object",
+        "properties": {
+          "epocas": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "example": 1
+          },
+          "lote": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 65536,
+            "example": 8192
+          }
+        },
+        "required": [
+          "epocas",
+          "lote"
+        ]
+      },
+      "RespuestaEntrenamiento": {
+        "type": "object",
+        "properties": {
+          "trabajo_id": {
+            "type": "string",
+            "example": "trabajo-1"
+          }
+        }
+      },
+      "Trabajo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "trabajo-1"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "en_curso",
+              "completado",
+              "error"
+            ]
+          },
+          "workers": {
+            "type": "integer"
+          },
+          "epocas": {
+            "type": "integer"
+          },
+          "lote": {
+            "type": "integer"
+          },
+          "epoca": {
+            "type": "integer"
+          },
+          "lote_actual": {
+            "type": "integer"
+          },
+          "total_lotes": {
+            "type": "integer"
+          },
+          "progreso": {
+            "type": "number",
+            "description": "Porcentaje completado (0 a 100)"
+          },
+          "inicio": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "duracion_ms": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "salida": {
+            "type": "string"
+          }
+        }
+      },
+      "Worker": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "worker-1"
+          },
+          "direccion": {
+            "type": "string"
+          },
+          "conectado_desde": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lotes": {
+            "type": "integer"
+          },
+          "ultimo_ms": {
+            "type": "integer"
+          },
+          "promedio_ms": {
+            "type": "number"
+          }
+        }
+      },
+      "EntradaLog": {
+        "type": "object",
+        "properties": {
+          "hora": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nivel": {
+            "type": "string",
+            "enum": [
+              "info",
+              "advertencia",
+              "error"
+            ]
+          },
+          "origen": {
+            "type": "string",
+            "enum": [
+              "api",
+              "coordinador"
+            ]
+          },
+          "mensaje": {
+            "type": "string"
+          }
+        }
+      },
+      "EstadoCluster": {
+        "type": "object",
+        "properties": {
+          "coordinador": {
+            "type": "object",
+            "properties": {
+              "disponible": {
+                "type": "boolean"
+              },
+              "estado": {
+                "type": "string",
+                "enum": [
+                  "esperando",
+                  "listo",
+                  "entrenando",
+                  "error"
+                ]
+              },
+              "workers": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Worker"
+                }
+              },
+              "trabajo": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Trabajo"
+                  }
+                ],
+                "nullable": true
+              },
+              "historial": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "estado": {
+                      "type": "string"
+                    },
+                    "workers": {
+                      "type": "integer"
+                    },
+                    "epocas": {
+                      "type": "integer"
+                    },
+                    "lote": {
+                      "type": "integer"
+                    },
+                    "duracion_ms": {
+                      "type": "integer"
+                    },
+                    "fin": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "api": {
+            "type": "object",
+            "properties": {
+              "cpu_porcentaje": {
+                "type": "number"
+              },
+              "memoria_mb": {
+                "type": "number"
+              },
+              "goroutines": {
+                "type": "integer"
+              },
+              "solicitudes": {
+                "type": "integer"
+              },
+              "latencia_ms": {
+                "type": "object",
+                "properties": {
+                  "p50": {
+                    "type": "number"
+                  },
+                  "p95": {
+                    "type": "number"
+                  },
+                  "p99": {
+                    "type": "number"
+                  }
+                }
+              },
+              "cache": {
+                "type": "object",
+                "properties": {
+                  "aciertos": {
+                    "type": "integer"
+                  },
+                  "fallos": {
+                    "type": "integer"
+                  }
+                }
+              },
+              "inicio": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "clientes_ws": {
+                "type": "integer"
+              }
+            }
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EntradaLog"
+            }
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  }
 }

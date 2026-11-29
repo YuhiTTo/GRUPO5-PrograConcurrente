@@ -138,3 +138,31 @@ func TestLeerMensajeDetectaMensajeTruncado(t *testing.T) {
 		t.Fatal("se esperaba error por mensaje incompleto")
 	}
 }
+
+func TestMensajesModoServicio(t *testing.T) {
+	validos := []Mensaje{
+		{Version: VersionProtocolo, Tipo: TipoLatido},
+		{Version: VersionProtocolo, Tipo: TipoInicioTrabajo, JobID: "trabajo-1"},
+	}
+
+	for _, original := range validos {
+		var buffer bytes.Buffer
+		if err := EscribirMensaje(&buffer, original); err != nil {
+			t.Fatalf("%s: %v", original.Tipo, err)
+		}
+
+		recibido, err := LeerMensaje(&buffer)
+		if err != nil {
+			t.Fatalf("%s: %v", original.Tipo, err)
+		}
+
+		if !reflect.DeepEqual(original, recibido) {
+			t.Fatalf("mensajes diferentes: %+v %+v", original, recibido)
+		}
+	}
+
+	sinTrabajo := Mensaje{Version: VersionProtocolo, Tipo: TipoInicioTrabajo}
+	if err := sinTrabajo.Validar(); err == nil {
+		t.Fatal("JOB_START sin job_id debe rechazarse")
+	}
+}

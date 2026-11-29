@@ -20,6 +20,10 @@ const (
 	TipoGradiente  TipoMensaje = "GRADIENT_RESULT"
 	TipoError      TipoMensaje = "ERROR"
 	TipoDetener    TipoMensaje = "STOP"
+
+	// Mensajes del modo servicio del coordinador.
+	TipoLatido        TipoMensaje = "HEARTBEAT"
+	TipoInicioTrabajo TipoMensaje = "JOB_START"
 )
 
 const (
@@ -134,8 +138,13 @@ func (m Mensaje) Validar() error {
 			return fmt.Errorf("mensaje de error vacío")
 		}
 
-	case TipoDetener:
-		// No requiere campos adicionales.
+	case TipoDetener, TipoLatido:
+		// No requieren campos adicionales.
+
+	case TipoInicioTrabajo:
+		if strings.TrimSpace(m.JobID) == "" {
+			return fmt.Errorf("job_id obligatorio")
+		}
 
 	default:
 		return fmt.Errorf("tipo de mensaje desconocido: %s", m.Tipo)
