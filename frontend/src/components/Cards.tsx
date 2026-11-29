@@ -14,7 +14,7 @@ export function StatCard({ icon: Icon, label, value, hint, accent = 'brand', chi
   return (
     <div className={`card stat accent-${accent}`}>
       <div className="stat-top">
-        <span className="stat-icon"><Icon size={19} aria-hidden="true" /></span>
+        <span className="stat-icon"><Icon size={20} aria-hidden="true" /></span>
         <dt>{label}</dt>
       </div>
       <dd>{value}</dd>
@@ -32,7 +32,7 @@ export function PageHeading({ eyebrow, title, description, actions }: {
 }) {
   return (
     <div className="page-heading">
-      <div>
+      <div className="page-heading-text">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h1>{title}</h1>
         {description && <p className="muted">{description}</p>}
@@ -42,8 +42,10 @@ export function PageHeading({ eyebrow, title, description, actions }: {
   )
 }
 
-export function Panel({ title, subtitle, actions, children, className = '', id }: {
+export function Panel({ title, subtitle, actions, children, className = '', id, icon: Icon, accent = 'brand' }: {
   title: string
+  icon?: LucideIcon
+  accent?: Accent
   subtitle?: ReactNode
   actions?: ReactNode
   children: ReactNode
@@ -54,11 +56,12 @@ export function Panel({ title, subtitle, actions, children, className = '', id }
   return (
     <section className={`card panel ${className}`} aria-labelledby={headingId}>
       <header className="panel-header">
-        <div>
+        {Icon && <span className={`panel-icon accent-${accent}`}><Icon size={18} aria-hidden="true" /></span>}
+        <div className="panel-title">
           <h2 id={headingId}>{title}</h2>
           {subtitle && <p className="muted card-subtitle">{subtitle}</p>}
         </div>
-        {actions}
+        {actions && <div className="panel-actions">{actions}</div>}
       </header>
       {children}
     </section>
@@ -68,7 +71,7 @@ export function Panel({ title, subtitle, actions, children, className = '', id }
 export function EmptyState({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children?: ReactNode }) {
   return (
     <div className="empty">
-      <span className="empty-icon"><Icon size={24} aria-hidden="true" /></span>
+      <span className="empty-icon"><Icon size={22} aria-hidden="true" /></span>
       <h3>{title}</h3>
       {children && <p className="muted">{children}</p>}
     </div>

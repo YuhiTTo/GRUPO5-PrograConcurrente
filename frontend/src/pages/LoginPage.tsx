@@ -1,7 +1,7 @@
-import { ArrowRight, Cpu, Eye, EyeOff, KeyRound, Radio, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Cpu, Eye, EyeOff, Radio, ShieldCheck } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Brand } from '../components/Brand'
+import { Brand, LogoMark } from '../components/Brand'
 import { errorMessage } from '../services/http'
 import { signIn } from '../services/platform'
 import type { Session } from '../types/api'
@@ -58,7 +58,7 @@ export function LoginPage({ onSignIn, notice }: { onSignIn: (session: Session) =
       </section>
       <section className="login-content" aria-labelledby="login-title">
         <div className="login-form-wrap">
-          <span className="stat-icon login-key"><KeyRound size={20} aria-hidden="true" /></span>
+          <span className="login-key"><LogoMark size={44} /></span>
           <h2 id="login-title">Iniciar sesión</h2>
           <p className="muted">Ingresa con tu cuenta de analista o de administrador.</p>
           {notice && <p className="alert warn" role="status">{notice}</p>}
@@ -75,7 +75,7 @@ export function LoginPage({ onSignIn, notice }: { onSignIn: (session: Session) =
             {error && <p className="alert error" role="alert">{error}</p>}
             <button className="button primary login-submit" disabled={pending}>
               {pending ? 'Verificando…' : 'Ingresar'}
-              <ArrowRight size={18} aria-hidden="true" />
+              <ArrowRight size={16} aria-hidden="true" />
             </button>
           </form>
           <p className="login-foot muted">Las credenciales se configuran en el archivo <code>.env</code> del despliegue.</p>

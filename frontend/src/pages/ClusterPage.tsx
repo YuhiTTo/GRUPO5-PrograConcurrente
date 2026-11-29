@@ -1,4 +1,4 @@
-import { Cpu, Database, Gauge, HardDrive, History, Network, ScrollText, Server, Timer, Zap } from 'lucide-react'
+import { Boxes, Cpu, Database, Gauge, HardDrive, History, Network, ScrollText, Server, SquareTerminal, Timer, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ProgressBar, Sparkline } from '../components/Charts'
 import { EmptyState, PageHeading, Panel, Skeleton, StatCard } from '../components/Cards'
@@ -90,7 +90,7 @@ export function ClusterPage() {
       </dl>
 
       <div className="dashboard-grid wide-left">
-        <Panel title="Workers" subtitle="Tiempo de respuesta de cada nodo al devolver su gradiente parcial">
+        <Panel icon={Boxes} title="Workers" subtitle="Tiempo de respuesta de cada nodo al devolver su gradiente parcial">
           {c.workers.length === 0 ? (
             <EmptyState icon={Server} title={c.disponible ? 'Ningún worker conectado' : 'Coordinador fuera de línea'}>
               {c.disponible ? 'Inicia los contenedores worker para registrarlos.' : 'Comprueba que el servicio coordinador esté en ejecución.'}
@@ -125,12 +125,12 @@ export function ClusterPage() {
           )}
         </Panel>
 
-        <Panel title="API concentradora" subtitle="Indicadores del servidor HTTP en Go">
+        <Panel icon={Server} title="API concentradora" subtitle="Indicadores del servidor HTTP en Go">
           <dl className="kv">
-            <div><dt><Zap size={15} aria-hidden="true" />Solicitudes atendidas</dt><dd>{integer.format(api.solicitudes)}</dd></div>
-            <div><dt><Gauge size={15} aria-hidden="true" />Latencia p50 / p95 / p99</dt><dd><Dot tone={latencyTone(api.latencia_ms.p95)} />{decimal.format(api.latencia_ms.p50)} / {decimal.format(api.latencia_ms.p95)} / {decimal.format(api.latencia_ms.p99)} ms</dd></div>
-            <div><dt><Database size={15} aria-hidden="true" />Aciertos de Redis</dt><dd>{cacheTotal ? `${percent.format(api.cache.aciertos / cacheTotal)} (${integer.format(api.cache.aciertos)}/${integer.format(cacheTotal)})` : 'Sin consultas'}</dd></div>
-            <div><dt><Cpu size={15} aria-hidden="true" />Goroutines</dt><dd>{api.goroutines}</dd></div>
+            <div><dt><Zap size={16} aria-hidden="true" />Solicitudes atendidas</dt><dd>{integer.format(api.solicitudes)}</dd></div>
+            <div><dt><Gauge size={16} aria-hidden="true" />Latencia p50 / p95 / p99</dt><dd><Dot tone={latencyTone(api.latencia_ms.p95)} />{decimal.format(api.latencia_ms.p50)} / {decimal.format(api.latencia_ms.p95)} / {decimal.format(api.latencia_ms.p99)} ms</dd></div>
+            <div><dt><Database size={16} aria-hidden="true" />Aciertos de Redis</dt><dd>{cacheTotal ? `${percent.format(api.cache.aciertos / cacheTotal)} (${integer.format(api.cache.aciertos)}/${integer.format(cacheTotal)})` : 'Sin consultas'}</dd></div>
+            <div><dt><Cpu size={16} aria-hidden="true" />Goroutines</dt><dd>{api.goroutines}</dd></div>
           </dl>
           <h3 className="sub-heading"><History size={16} aria-hidden="true" />Trabajos anteriores</h3>
           {c.historial.length === 0 ? <p className="muted">Todavía no se ejecutaron trabajos en esta sesión del coordinador.</p> : (
@@ -144,6 +144,7 @@ export function ClusterPage() {
       </div>
 
       <Panel
+        icon={SquareTerminal}
         title="Registro de eventos"
         subtitle="Logs de la API y del coordinador en tiempo real"
         actions={<label className="toggle"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />Seguir</label>}

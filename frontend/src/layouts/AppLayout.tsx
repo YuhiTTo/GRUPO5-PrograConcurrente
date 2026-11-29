@@ -1,5 +1,5 @@
 import {
-  Activity, ClipboardList, LayoutDashboard, LogOut, Menu, Moon, Search, Server, Sun, X,
+  Activity, ClipboardList, GraduationCap, Landmark, LayoutDashboard, LogOut, Menu, Moon, Search, Server, Sun, X,
 } from 'lucide-react'
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
@@ -56,21 +56,21 @@ export function AppLayout({ onSignOut }: { onSignOut: () => void }) {
           )}
         </nav>
         <div className="sidebar-footer">
-          <strong>CC65 · UPC</strong>
-          <small>Grupo 5 · Caso 4: compras públicas</small>
+          <span className="sidebar-footer-icon"><GraduationCap size={18} aria-hidden="true" /></span>
+          <span><strong>CC65 · UPC</strong><small>Grupo 5 · Caso 4: compras públicas</small></span>
         </div>
       </aside>
       {expanded && <button type="button" className="scrim" aria-label="Cerrar menú" onClick={close} />}
       <div className="app-body">
         <header className="topbar">
           <button type="button" className="icon-button mobile-menu" aria-label={expanded ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={expanded} aria-controls="navigation" onClick={() => setExpanded(!expanded)}>
-            {expanded ? <X size={20} /> : <Menu size={20} />}
+            {expanded ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
           </button>
-          <span className="topbar-title">Sistema Inteligente de Riesgo en Compras Públicas</span>
+          <span className="topbar-title"><Landmark size={16} aria-hidden="true" />Sistema Inteligente de Riesgo en Compras Públicas</span>
           <div className="topbar-actions">
             <StatusPill tone={connectionTone[connection]} label={connectionLabel[connection]} spin={connection === 'conectando' || connection === 'reconectando'} />
             <button type="button" className="icon-button" onClick={toggle} aria-label={theme === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'} title={theme === 'dark' ? 'Tema claro' : 'Tema oscuro'}>
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
             </button>
             <div className="account">
               <span className="avatar" aria-hidden="true">{session.usuario.charAt(0).toUpperCase()}</span>

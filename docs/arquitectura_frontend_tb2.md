@@ -47,6 +47,13 @@ Reglas aplicadas:
 5. **La latencia toma color según la meta del enunciado (< 100 ms):** verde azulado por debajo de 50 ms, ámbar entre 50 y 100 ms y rojo desde 100 ms.
 6. **Hay tema claro y oscuro con los mismos significados.** Los textos sobre fondos tintados mantienen un contraste de al menos 4,5:1. Las animaciones respetan `prefers-reduced-motion`.
 
+## Identidad visual, iconografía y distribución
+
+- **Logotipo.** El isotipo de SIRCP es un escudo índigo (`#3E4FD6`), que representa la contratación pública protegida, con tres barras ascendentes; la más alta usa el naranja de riesgo (`#D4580B`). Se dibuja en SVG en `components/Brand.tsx` (`LogoMark`), se usa en la barra lateral y en el inicio de sesión, y se repite como favicon en `public/favicon.svg`. Se lee bien a 32 px y sobre la barra lateral oscura.
+- **Iconos.** Todos son de lucide con un mismo grosor de trazo (`--icon-stroke: 1.75`). Tamaños: 14–16 px en textos, insignias y botones, 18 px en la navegación y en los encabezados de panel, y 20–22 px en las tarjetas de indicadores. Cada elemento del menú, cada indicador y cada panel tiene un icono sobre un fondo tintado con el color suave de su significado. Los iconos son decorativos (`aria-hidden`), porque el texto siempre acompaña.
+- **Espaciado.** Escala de 8 px (`--space-1` a `--space-6`, con medio paso de 4 px). Las cuadrículas usan 24 px de separación (16 px por debajo de 1280 px), los paneles 24 px de relleno y las filas de tabla 56 px de alto. El encabezado de cada página alinea antetítulo, título, descripción y acciones.
+- **Jerarquía del panel de control.** Primero los cuatro indicadores clave, luego la tarjeta de impacto social con la cifra de alertas anticipadas por cada 100 procedimientos, y después el detalle por categoría, método y las últimas evaluaciones.
+
 ## Decisiones de interfaz
 
 La barra lateral agrupa Análisis y Administración, y la segunda solo aparece para el rol administrador. El encabezado muestra el estado de la conexión en tiempo real, el selector de tema y la cuenta. Cada panel tiene estados de carga (skeleton), vacío y error. Los gráficos son SVG con `aria-label` y leyenda textual. En pantallas estrechas, el menú se abre como cajón y las cuadrículas pasan a una sola columna.
